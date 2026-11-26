@@ -1,0 +1,31 @@
+
+> mcp-inventario@1.0.0 server
+> tsx src/server/index.ts
+
+Servidor MCP 'inventario-laboratorio' escuchando en http://localhost:5000/mcp
+Datos: data/inventario.json
+Herramientas: listar_productos, consultar_existencia, apartar_producto, listar_apartados
+[MCP] tools/list
+[MCP] initialize
+[MCP] notifications/initialized
+[MCP] tools/list
+[MCP] tools/call -> consultar_existencia
+[MCP] initialize
+[MCP] notifications/initialized
+[MCP] tools/list
+[MCP] tools/call -> consultar_existencia
+[MCP] tools/call -> apartar_producto
+[MCP] initialize
+[MCP] notifications/initialized
+[MCP] tools/list
+[MCP] tools/call -> consultar_existencia
+[MCP] tools/call -> apartar_producto
+[MCP] tools/call -> consultar_existencia
+[MCP] tools/call -> listar_productos
+[MCP] initialize
+[MCP] notifications/initialized
+[MCP] tools/list
+[MCP] tools/call -> consultar_existencia
+[MCP] tools/call -> apartar_producto
+[MCP] tools/call -> apartar_producto
+[MCP] tools/call -> listar_productos

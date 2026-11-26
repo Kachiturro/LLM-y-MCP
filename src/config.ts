@@ -28,7 +28,7 @@ function cliArgs(): Record<string, string> {
 export function loadConfig(): AppConfig {
   const args = cliArgs();
   const file = resolve(args.config ?? process.env.CONFIG_FILE ?? "config.json");
-  const fromFile = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const fromFile = existsSync(file) ? JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")) : {};
   const c: AppConfig = {
     server: { ...defaults.server, ...fromFile.server },
     mcp: { ...defaults.mcp, ...fromFile.mcp },

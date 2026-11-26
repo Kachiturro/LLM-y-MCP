@@ -1,14 +1,72 @@
-<anonymous_script>:1
-﻿{
-^
+=== Asistente de inventario (MCP + LLM local) ===
+Modelo LLM   : qwen3.5:9b
+URL del LLM  : http://localhost:11434/api/chat (ollama)
+Servidor MCP : http://localhost:5000/mcp
 
-SyntaxError: Unexpected token '﻿', "﻿{
-  "serv"... is not valid JSON
-    at JSON.parse (<anonymous>)
-    at loadConfig (C:\Users\Jorge\Documents\TEC\LLM\mcp-inventario\src\config.ts:31:44)
-    at <anonymous> (C:\Users\Jorge\Documents\TEC\LLM\mcp-inventario\src\client\index.ts:10:16)
-    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
-    at async node:internal/modules/esm/loader:643:26
-    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+Herramientas MCP descubiertas:
+  - listar_productos: Lista los productos del inventario del laboratorio con su clave, nombre, categoría y existencia. Opcionalmente filtra por categoría.
+  - consultar_existencia: Consulta las unidades disponibles de un producto del inventario a partir de su clave.
+  - apartar_producto: Aparta (reserva) unidades de un producto para un solicitante y descuenta la existencia. Máximo 10 unidades por solicitud.
+  - listar_apartados: Lista los apartados registrados, opcionalmente filtrados por solicitante.
 
-Node.js v24.19.0
+Escribe tu pregunta. Comandos: /nuevo (nueva conversación), /salir.
+
+Tú: ¿Cuántas unidades quedan del producto USB-010 y puedo apartar dos? Me llamo Jorge Moya.
+[LLM] Enviando conversación (2 mensajes) y 4 herramientas...
+[MCP] Llamando herramienta: consultar_existencia
+[MCP] Argumentos: {"clave":"USB-010"}
+[MCP] Resultado: {"clave":"USB-010","nombre":"Memoria USB 32GB","categoria":"almacenamiento","existencia":4,"disponible":true}
+[LLM] Enviando conversación (4 mensajes) y 4 herramientas...
+[MCP] Llamando herramienta: apartar_producto
+[MCP] Argumentos: {"clave":"USB-010","cantidad":2,"solicitante":"Jorge Moya"}
+[MCP] Resultado: {"ok":true,"apartado":{"folio":"AP-0001","clave":"USB-010","cantidad":2,"solicitante":"Jorge Moya","fecha":"2026-11-26T05:51:23.662Z"},"existenciaRestante":2}
+[LLM] Enviando conversación (6 mensajes) y 4 herramientas...
+
+Asistente: Quedan 4 unidades del producto USB-010 (Memoria USB 32GB). He apartado 2 unidades para ti, Jorge Moya. El folio de tu apartado es AP-0001 y ahora quedan 2 unidades disponibles en el inventario.
+
+Tú: /nuevo
+Conversación reiniciada.
+
+Tú: Aparta 3 unidades del producto CAM-999 a nombre de Ana López.
+[LLM] Enviando conversación (2 mensajes) y 4 herramientas...
+[MCP] Llamando herramienta: consultar_existencia
+[MCP] Argumentos: {"clave":"CAM-999"}
+[MCP] Resultado (error): {"error":"No existe el producto 'CAM-999'. Use listar_productos para ver las claves válidas."}
+[LLM] Enviando conversación (4 mensajes) y 4 herramientas...
+[MCP] Llamando herramienta: listar_productos
+[MCP] Argumentos: {}
+[MCP] Resultado: {"total":6,"productos":[{"clave":"LAP-001","nombre":"Laptop Dell Latitude 5420","categoria":"computo","existencia":12},{"clave":"USB-010","nombre":"Memoria USB 32GB","categoria":"almacenamiento","existencia":2},{"clave":"ARD-UNO","nombre":"Arduino UNO R3","categoria":"electronica","existencia":20},{"clave":"OSC-100","nombre":"Osciloscopio digital 100MHz","categoria":"medicion","existencia":2},{"clave":"MUL-050","nombre":"Multimetro digital","categoria":"medicion","existencia":15},{"clave":"RPI-004","nombre":"Raspberry Pi 4 4GB","categoria":"computo","existencia":0}]}
+[LLM] Enviando conversación (6 mensajes) y 4 herramientas...
+
+Asistente: El producto **CAM-999** no existe en el inventario del laboratorio. 
+
+Las claves válidas actualmente son:
+- **LAP-001**: Laptop Dell Latitude 5420 (computo) - existencia: 12
+- **USB-010**: Memoria USB 32GB (almacenamiento) - existencia: 2
+- **ARD-UNO**: Arduino UNO R3 (electronica) - existencia: 20
+- **OSC-100**: Osciloscopio digital 100MHz (medicion) - existencia: 2
+- **MUL-050**: Multimetro digital (medicion) - existencia: 15
+- **RPI-004**: Raspberry Pi 4 4GB (computo) - existencia: 0
+
+¿Deseas apartar unidades de alguno de estos productos en su lugar?
+
+Tú: /nuevo
+Conversación reiniciada.
+
+Tú: ¿Qué equipos de medición hay disponibles?
+[LLM] Enviando conversación (2 mensajes) y 4 herramientas...
+[MCP] Llamando herramienta: listar_productos
+[MCP] Argumentos: {"categoria":"medicion"}
+[MCP] Resultado: {"total":2,"productos":[{"clave":"OSC-100","nombre":"Osciloscopio digital 100MHz","categoria":"medicion","existencia":2},{"clave":"MUL-050","nombre":"Multimetro digital","categoria":"medicion","existencia":15}]}
+[LLM] Enviando conversación (4 mensajes) y 4 herramientas...
+
+Asistente: En el inventario del laboratorio hay los siguientes equipos de medición disponibles:
+
+| Clave | Nombre | Existencia |
+|-------|--------|------------|
+| OSC-100 | Osciloscopio digital 100MHz | 2 unidades |
+| MUL-050 | Multimetro digital | 15 unidades |
+
+¿Necesitas apartar alguno de estos equipos o tienes alguna otra consulta?
+
+Tú: /salir

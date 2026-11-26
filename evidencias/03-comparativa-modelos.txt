@@ -1,0 +1,9 @@
+
+===== qwen2.5:7b (0.8 s) =====
+SyntaxError: Unexpected token '﻿', "﻿{
+
+===== qwen3.5:9b (0.8 s) =====
+SyntaxError: Unexpected token '﻿', "﻿{
+
+===== gemma4:12b (0.8 s) =====
+SyntaxError: Unexpected token '﻿', "﻿{

@@ -1,7 +1,7 @@
-import { readFileSync, existsSync } from "node:fs";
+﻿import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-/** Configuración del proyecto: config.json < variables de entorno < argumentos CLI (--clave=valor). */
+/** ConfiguraciÃ³n del proyecto: config.json < variables de entorno < argumentos CLI (--clave=valor). */
 export interface AppConfig {
   server: { host: string; port: number; path: string };
   mcp: { url: string };
@@ -12,7 +12,7 @@ export interface AppConfig {
 const defaults: AppConfig = {
   server: { host: "localhost", port: 5000, path: "/mcp" },
   mcp: { url: "http://localhost:5000/mcp" },
-  llm: { provider: "ollama", baseUrl: "http://localhost:11434", chatPath: "/api/chat", model: "qwen2.5:7b" },
+  llm: { provider: "ollama", baseUrl: "http://localhost:11434", chatPath: "/api/chat", model: "qwen3.5:9b" },
   dataFile: "data/inventario.json",
 };
 

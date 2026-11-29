@@ -1,8 +1,11 @@
 === Asistente de inventario (MCP + LLM local) ===
-Modelo LLM   : qwen3.5:9b
-URL del LLM  : http://localhost:11434/api/chat (ollama)
-Servidor MCP : http://localhost:5000/mcp
+Configuración efectiva
+  Modelo local : qwen3.5:9b
+  API del LLM  : http://localhost:11434/api/chat (ollama)
+  Servidor MCP : http://localhost:5000/mcp
+  Modo detallado: sí (muestra JSON enviado/recibido del LLM)
 
+Conectando al servidor MCP...
 Herramientas MCP descubiertas:
   - listar_productos: Lista los productos del inventario del laboratorio con su clave, nombre, categoría y existencia. Opcionalmente filtra por categoría.
   - consultar_existencia: Consulta las unidades disponibles de un producto del inventario a partir de su clave.
@@ -11,62 +14,769 @@ Herramientas MCP descubiertas:
 
 Escribe tu pregunta. Comandos: /nuevo (nueva conversación), /salir.
 
-Tú: ¿Cuántas unidades quedan del producto USB-010 y puedo apartar dos? Me llamo Jorge Moya.
-[LLM] Enviando conversación (2 mensajes) y 4 herramientas...
-[MCP] Llamando herramienta: consultar_existencia
-[MCP] Argumentos: {"clave":"USB-010"}
-[MCP] Resultado: {"clave":"USB-010","nombre":"Memoria USB 32GB","categoria":"almacenamiento","existencia":4,"disponible":true}
-[LLM] Enviando conversación (4 mensajes) y 4 herramientas...
-[MCP] Llamando herramienta: apartar_producto
-[MCP] Argumentos: {"clave":"USB-010","cantidad":2,"solicitante":"Jorge Moya"}
-[MCP] Resultado: {"ok":true,"apartado":{"folio":"AP-0001","clave":"USB-010","cantidad":2,"solicitante":"Jorge Moya","fecha":"2026-11-26T05:51:23.662Z"},"existenciaRestante":2}
-[LLM] Enviando conversación (6 mensajes) y 4 herramientas...
+Tú: ¿Cuántas unidades hay del producto LAP-001?
+[LLM] Llamada 1: enviando conversación (2 mensajes) y 4 herramientas...
+Extracto del cuerpo enviado al LLM (POST /api/chat):
+{
+  "model": "qwen3.5:9b",
+  "stream": false,
+  "think": false,
+  "messages": [
+    {
+      "role": "user",
+      "content": "¿Cuántas unidades hay del producto LAP-001?"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "listar_productos",
+        "description": "Lista los productos del inventario del laboratorio con su clave, nombre, categoría y existencia. Opcionalmente filtra por categoría.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "categoria": {
+              "description": "Categoría opcional: computo, almacenamiento, electronica, medicion",
+              "type": "string"
+            }
+          },
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_existencia",
+        "description": "Consulta las unidades disponibles de un producto del inventario a partir de su clave.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "clave": {
+              "type": "string",
+              "description": "Clave del producto con formato AAA-000, por ejemplo LAP-001"
+            }
+          },
+          "required": [
+            "clave"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "apartar_producto",
+        "description": "Aparta (reserva) unidades de un producto para un solicitante y descuenta la existencia. Máximo 10 unidades por solicitud.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "clave": {
+              "type": "string",
+              "description": "Clave del producto, por ejemplo LAP-001"
+            },
+            "cantidad": {
+              "type": "number",
+              "description": "Número entero de unidades a apartar (1 a 10)"
+            },
+            "solicitante": {
+              "type": "string",
+              "description": "Nombre de la persona que aparta"
+            }
+          },
+          "required": [
+            "clave",
+            "cantidad",
+            "solicitante"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "listar_apartados",
+        "description": "Lista los apartados registrados, opcionalmente filtrados por solicitante.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "solicitante": {
+              "description": "Nombre del solicitante (opcional)",
+              "type": "string"
+            }
+          },
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    }
+  ],
+  "options": {
+    "temperature": 0
+  }
+}
+Respuesta del LLM: aún no responde al usuario; solicita herramienta(s).
+{
+  "message": {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_p33sghj7",
+        "function": {
+          "index": 0,
+          "name": "consultar_existencia",
+          "arguments": {
+            "clave": "LAP-001"
+          }
+        }
+      }
+    ]
+  },
+  "done": true
+}
+[MCP] El modelo solicita: consultar_existencia
+[MCP] Argumentos: {"clave":"LAP-001"}
+[MCP] Llamando al servidor MCP (tools/call)...
+[MCP] Resultado MCP: {"clave":"LAP-001","nombre":"Laptop Dell Latitude 5420","categoria":"computo","existencia":12,"disponible":true}
+[LLM] Llamada 2: enviando conversación (4 mensajes) y 4 herramientas...
+Extracto del historial enviado en la llamada 2 al LLM (tools: las mismas 4 herramientas):
+[
+  {
+    "role": "user",
+    "content": "¿Cuántas unidades hay del producto LAP-001?"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_p33sghj7",
+        "function": {
+          "index": 0,
+          "name": "consultar_existencia",
+          "arguments": {
+            "clave": "LAP-001"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_name": "consultar_existencia",
+    "content": "{\"clave\":\"LAP-001\",\"nombre\":\"Laptop Dell Latitude 5420\",\"categoria\":\"computo\",\"existencia\":12,\"disponible\":true}"
+  }
+]
+Respuesta final del LLM, sin tool_calls:
+{
+  "message": {
+    "role": "assistant",
+    "content": "Hay 12 unidades disponibles del producto LAP-001 (Laptop Dell Latitude 5420)."
+  },
+  "done": true
+}
 
-Asistente: Quedan 4 unidades del producto USB-010 (Memoria USB 32GB). He apartado 2 unidades para ti, Jorge Moya. El folio de tu apartado es AP-0001 y ahora quedan 2 unidades disponibles en el inventario.
+Asistente: Hay 12 unidades disponibles del producto LAP-001 (Laptop Dell Latitude 5420).
+
+Tú: /nuevo
+Conversación reiniciada.
+
+Tú: ¿Cuántas unidades quedan del producto USB-010 y puedo apartar dos? Me llamo Jorge Moya.
+[LLM] Llamada 1: enviando conversación (2 mensajes) y 4 herramientas...
+Extracto del cuerpo enviado al LLM (POST /api/chat):
+{
+  "model": "qwen3.5:9b",
+  "stream": false,
+  "think": false,
+  "messages": [
+    {
+      "role": "user",
+      "content": "¿Cuántas unidades quedan del producto USB-010 y puedo apartar dos? Me llamo Jorge Moya."
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "listar_productos",
+        "description": "Lista los productos del inventario del laboratorio con su clave, nombre, categoría y existencia. Opcionalmente filtra por categoría.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "categoria": {
+              "description": "Categoría opcional: computo, almacenamiento, electronica, medicion",
+              "type": "string"
+            }
+          },
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_existencia",
+        "description": "Consulta las unidades disponibles de un producto del inventario a partir de su clave.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "clave": {
+              "type": "string",
+              "description": "Clave del producto con formato AAA-000, por ejemplo LAP-001"
+            }
+          },
+          "required": [
+            "clave"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "apartar_producto",
+        "description": "Aparta (reserva) unidades de un producto para un solicitante y descuenta la existencia. Máximo 10 unidades por solicitud.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "clave": {
+              "type": "string",
+              "description": "Clave del producto, por ejemplo LAP-001"
+            },
+            "cantidad": {
+              "type": "number",
+              "description": "Número entero de unidades a apartar (1 a 10)"
+            },
+            "solicitante": {
+              "type": "string",
+              "description": "Nombre de la persona que aparta"
+            }
+          },
+          "required": [
+            "clave",
+            "cantidad",
+            "solicitante"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "listar_apartados",
+        "description": "Lista los apartados registrados, opcionalmente filtrados por solicitante.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "solicitante": {
+              "description": "Nombre del solicitante (opcional)",
+              "type": "string"
+            }
+          },
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    }
+  ],
+  "options": {
+    "temperature": 0
+  }
+}
+Respuesta del LLM: aún no responde al usuario; solicita herramienta(s).
+{
+  "message": {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_6znzctma",
+        "function": {
+          "index": 0,
+          "name": "consultar_existencia",
+          "arguments": {
+            "clave": "USB-010"
+          }
+        }
+      }
+    ]
+  },
+  "done": true
+}
+[MCP] El modelo solicita: consultar_existencia
+[MCP] Argumentos: {"clave":"USB-010"}
+[MCP] Llamando al servidor MCP (tools/call)...
+[MCP] Resultado MCP: {"clave":"USB-010","nombre":"Memoria USB 32GB","categoria":"almacenamiento","existencia":4,"disponible":true}
+[LLM] Llamada 2: enviando conversación (4 mensajes) y 4 herramientas...
+Extracto del historial enviado en la llamada 2 al LLM (tools: las mismas 4 herramientas):
+[
+  {
+    "role": "user",
+    "content": "¿Cuántas unidades quedan del producto USB-010 y puedo apartar dos? Me llamo Jorge Moya."
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_6znzctma",
+        "function": {
+          "index": 0,
+          "name": "consultar_existencia",
+          "arguments": {
+            "clave": "USB-010"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_name": "consultar_existencia",
+    "content": "{\"clave\":\"USB-010\",\"nombre\":\"Memoria USB 32GB\",\"categoria\":\"almacenamiento\",\"existencia\":4,\"disponible\":true}"
+  }
+]
+Respuesta del LLM: aún no responde al usuario; solicita herramienta(s).
+{
+  "message": {
+    "role": "assistant",
+    "content": "Hola Jorge Moya. El producto **USB-010** (Memoria USB 32GB) tiene actualmente una existencia de **4 unidades**.\n\nSí, puedes apartar las dos unidades que solicitas. Procedo a realizar el apartado:",
+    "tool_calls": [
+      {
+        "id": "call_ax6atpk6",
+        "function": {
+          "index": 0,
+          "name": "apartar_producto",
+          "arguments": {
+            "clave": "USB-010",
+            "cantidad": 2,
+            "solicitante": "Jorge Moya"
+          }
+        }
+      }
+    ]
+  },
+  "done": true
+}
+[MCP] El modelo solicita: apartar_producto
+[MCP] Argumentos: {"clave":"USB-010","cantidad":2,"solicitante":"Jorge Moya"}
+[MCP] Llamando al servidor MCP (tools/call)...
+[MCP] Resultado MCP: {"ok":true,"apartado":{"folio":"AP-0001","clave":"USB-010","cantidad":2,"solicitante":"Jorge Moya","fecha":"2026-11-29T19:22:47.058Z"},"existenciaRestante":2}
+[LLM] Llamada 3: enviando conversación (6 mensajes) y 4 herramientas...
+Extracto del historial enviado en la llamada 3 al LLM (tools: las mismas 4 herramientas):
+[
+  {
+    "role": "user",
+    "content": "¿Cuántas unidades quedan del producto USB-010 y puedo apartar dos? Me llamo Jorge Moya."
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_6znzctma",
+        "function": {
+          "index": 0,
+          "name": "consultar_existencia",
+          "arguments": {
+            "clave": "USB-010"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_name": "consultar_existencia",
+    "content": "{\"clave\":\"USB-010\",\"nombre\":\"Memoria USB 32GB\",\"categoria\":\"almacenamiento\",\"existencia\":4,\"disponible\":true}"
+  },
+  {
+    "role": "assistant",
+    "content": "Hola Jorge Moya. El producto **USB-010** (Memoria USB 32GB) tiene actualmente una existencia de **4 unidades**.\n\nSí, puedes apartar las dos unidades que solicitas. Procedo a realizar el apartado:",
+    "tool_calls": [
+      {
+        "id": "call_ax6atpk6",
+        "function": {
+          "index": 0,
+          "name": "apartar_producto",
+          "arguments": {
+            "clave": "USB-010",
+            "cantidad": 2,
+            "solicitante": "Jorge Moya"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_name": "apartar_producto",
+    "content": "{\"ok\":true,\"apartado\":{\"folio\":\"AP-0001\",\"clave\":\"USB-010\",\"cantidad\":2,\"solicitante\":\"Jorge Moya\",\"fecha\":\"2026-11-29T19:22:47.058Z\"},\"existenciaRestante\":2}"
+  }
+]
+Respuesta final del LLM, sin tool_calls:
+{
+  "message": {
+    "role": "assistant",
+    "content": "¡Perfecto, Jorge! Se ha realizado el apartado correctamente.\n\n- **Producto:** USB-010 (Memoria USB 32GB)\n- **Unidades apartadas:** 2\n- **Folio de apartado:** AP-0001\n- **Existencia restante:** 2 unidades\n\nQuedan 2 unidades disponibles en el inventario."
+  },
+  "done": true
+}
+
+Asistente: ¡Perfecto, Jorge! Se ha realizado el apartado correctamente.
+
+- **Producto:** USB-010 (Memoria USB 32GB)
+- **Unidades apartadas:** 2
+- **Folio de apartado:** AP-0001
+- **Existencia restante:** 2 unidades
+
+Quedan 2 unidades disponibles en el inventario.
 
 Tú: /nuevo
 Conversación reiniciada.
 
 Tú: Aparta 3 unidades del producto CAM-999 a nombre de Ana López.
-[LLM] Enviando conversación (2 mensajes) y 4 herramientas...
-[MCP] Llamando herramienta: consultar_existencia
+[LLM] Llamada 1: enviando conversación (2 mensajes) y 4 herramientas...
+Extracto del cuerpo enviado al LLM (POST /api/chat):
+{
+  "model": "qwen3.5:9b",
+  "stream": false,
+  "think": false,
+  "messages": [
+    {
+      "role": "user",
+      "content": "Aparta 3 unidades del producto CAM-999 a nombre de Ana López."
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "listar_productos",
+        "description": "Lista los productos del inventario del laboratorio con su clave, nombre, categoría y existencia. Opcionalmente filtra por categoría.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "categoria": {
+              "description": "Categoría opcional: computo, almacenamiento, electronica, medicion",
+              "type": "string"
+            }
+          },
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_existencia",
+        "description": "Consulta las unidades disponibles de un producto del inventario a partir de su clave.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "clave": {
+              "type": "string",
+              "description": "Clave del producto con formato AAA-000, por ejemplo LAP-001"
+            }
+          },
+          "required": [
+            "clave"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "apartar_producto",
+        "description": "Aparta (reserva) unidades de un producto para un solicitante y descuenta la existencia. Máximo 10 unidades por solicitud.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "clave": {
+              "type": "string",
+              "description": "Clave del producto, por ejemplo LAP-001"
+            },
+            "cantidad": {
+              "type": "number",
+              "description": "Número entero de unidades a apartar (1 a 10)"
+            },
+            "solicitante": {
+              "type": "string",
+              "description": "Nombre de la persona que aparta"
+            }
+          },
+          "required": [
+            "clave",
+            "cantidad",
+            "solicitante"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "listar_apartados",
+        "description": "Lista los apartados registrados, opcionalmente filtrados por solicitante.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "solicitante": {
+              "description": "Nombre del solicitante (opcional)",
+              "type": "string"
+            }
+          },
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    }
+  ],
+  "options": {
+    "temperature": 0
+  }
+}
+Respuesta del LLM: aún no responde al usuario; solicita herramienta(s).
+{
+  "message": {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_nhg39qsv",
+        "function": {
+          "index": 0,
+          "name": "consultar_existencia",
+          "arguments": {
+            "clave": "CAM-999"
+          }
+        }
+      }
+    ]
+  },
+  "done": true
+}
+[MCP] El modelo solicita: consultar_existencia
 [MCP] Argumentos: {"clave":"CAM-999"}
-[MCP] Resultado (error): {"error":"No existe el producto 'CAM-999'. Use listar_productos para ver las claves válidas."}
-[LLM] Enviando conversación (4 mensajes) y 4 herramientas...
-[MCP] Llamando herramienta: listar_productos
-[MCP] Argumentos: {}
-[MCP] Resultado: {"total":6,"productos":[{"clave":"LAP-001","nombre":"Laptop Dell Latitude 5420","categoria":"computo","existencia":12},{"clave":"USB-010","nombre":"Memoria USB 32GB","categoria":"almacenamiento","existencia":2},{"clave":"ARD-UNO","nombre":"Arduino UNO R3","categoria":"electronica","existencia":20},{"clave":"OSC-100","nombre":"Osciloscopio digital 100MHz","categoria":"medicion","existencia":2},{"clave":"MUL-050","nombre":"Multimetro digital","categoria":"medicion","existencia":15},{"clave":"RPI-004","nombre":"Raspberry Pi 4 4GB","categoria":"computo","existencia":0}]}
-[LLM] Enviando conversación (6 mensajes) y 4 herramientas...
+[MCP] Llamando al servidor MCP (tools/call)...
+[MCP] Resultado MCP (error): {"error":"No existe el producto 'CAM-999'. Use listar_productos para ver las claves válidas."}
+[LLM] Llamada 2: enviando conversación (4 mensajes) y 4 herramientas...
+Extracto del historial enviado en la llamada 2 al LLM (tools: las mismas 4 herramientas):
+[
+  {
+    "role": "user",
+    "content": "Aparta 3 unidades del producto CAM-999 a nombre de Ana López."
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_nhg39qsv",
+        "function": {
+          "index": 0,
+          "name": "consultar_existencia",
+          "arguments": {
+            "clave": "CAM-999"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_name": "consultar_existencia",
+    "content": "{\"error\":\"No existe el producto 'CAM-999'. Use listar_productos para ver las claves válidas.\"}"
+  }
+]
+Respuesta final del LLM, sin tool_calls:
+{
+  "message": {
+    "role": "assistant",
+    "content": "Lo siento, no existe un producto con la clave CAM-999. Para ayudarte mejor, ¿podrías verificar si te refieres a otro producto o proporcionarme una clave diferente? También puedo mostrarte todos los productos disponibles del inventario si lo deseas."
+  },
+  "done": true
+}
 
-Asistente: El producto **CAM-999** no existe en el inventario del laboratorio. 
-
-Las claves válidas actualmente son:
-- **LAP-001**: Laptop Dell Latitude 5420 (computo) - existencia: 12
-- **USB-010**: Memoria USB 32GB (almacenamiento) - existencia: 2
-- **ARD-UNO**: Arduino UNO R3 (electronica) - existencia: 20
-- **OSC-100**: Osciloscopio digital 100MHz (medicion) - existencia: 2
-- **MUL-050**: Multimetro digital (medicion) - existencia: 15
-- **RPI-004**: Raspberry Pi 4 4GB (computo) - existencia: 0
-
-¿Deseas apartar unidades de alguno de estos productos en su lugar?
+Asistente: Lo siento, no existe un producto con la clave CAM-999. Para ayudarte mejor, ¿podrías verificar si te refieres a otro producto o proporcionarme una clave diferente? También puedo mostrarte todos los productos disponibles del inventario si lo deseas.
 
 Tú: /nuevo
 Conversación reiniciada.
 
 Tú: ¿Qué equipos de medición hay disponibles?
-[LLM] Enviando conversación (2 mensajes) y 4 herramientas...
-[MCP] Llamando herramienta: listar_productos
+[LLM] Llamada 1: enviando conversación (2 mensajes) y 4 herramientas...
+Extracto del cuerpo enviado al LLM (POST /api/chat):
+{
+  "model": "qwen3.5:9b",
+  "stream": false,
+  "think": false,
+  "messages": [
+    {
+      "role": "user",
+      "content": "¿Qué equipos de medición hay disponibles?"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "listar_productos",
+        "description": "Lista los productos del inventario del laboratorio con su clave, nombre, categoría y existencia. Opcionalmente filtra por categoría.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "categoria": {
+              "description": "Categoría opcional: computo, almacenamiento, electronica, medicion",
+              "type": "string"
+            }
+          },
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_existencia",
+        "description": "Consulta las unidades disponibles de un producto del inventario a partir de su clave.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "clave": {
+              "type": "string",
+              "description": "Clave del producto con formato AAA-000, por ejemplo LAP-001"
+            }
+          },
+          "required": [
+            "clave"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "apartar_producto",
+        "description": "Aparta (reserva) unidades de un producto para un solicitante y descuenta la existencia. Máximo 10 unidades por solicitud.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "clave": {
+              "type": "string",
+              "description": "Clave del producto, por ejemplo LAP-001"
+            },
+            "cantidad": {
+              "type": "number",
+              "description": "Número entero de unidades a apartar (1 a 10)"
+            },
+            "solicitante": {
+              "type": "string",
+              "description": "Nombre de la persona que aparta"
+            }
+          },
+          "required": [
+            "clave",
+            "cantidad",
+            "solicitante"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "listar_apartados",
+        "description": "Lista los apartados registrados, opcionalmente filtrados por solicitante.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "solicitante": {
+              "description": "Nombre del solicitante (opcional)",
+              "type": "string"
+            }
+          },
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      }
+    }
+  ],
+  "options": {
+    "temperature": 0
+  }
+}
+Respuesta del LLM: aún no responde al usuario; solicita herramienta(s).
+{
+  "message": {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_5n0mgfev",
+        "function": {
+          "index": 0,
+          "name": "listar_productos",
+          "arguments": {
+            "categoria": "medicion"
+          }
+        }
+      }
+    ]
+  },
+  "done": true
+}
+[MCP] El modelo solicita: listar_productos
 [MCP] Argumentos: {"categoria":"medicion"}
-[MCP] Resultado: {"total":2,"productos":[{"clave":"OSC-100","nombre":"Osciloscopio digital 100MHz","categoria":"medicion","existencia":2},{"clave":"MUL-050","nombre":"Multimetro digital","categoria":"medicion","existencia":15}]}
-[LLM] Enviando conversación (4 mensajes) y 4 herramientas...
+[MCP] Llamando al servidor MCP (tools/call)...
+[MCP] Resultado MCP: {"total":2,"productos":[{"clave":"OSC-100","nombre":"Osciloscopio digital 100MHz","categoria":"medicion","existencia":2},{"clave":"MUL-050","nombre":"Multimetro digital","categoria":"medicion","existencia":15}]}
+[LLM] Llamada 2: enviando conversación (4 mensajes) y 4 herramientas...
+Extracto del historial enviado en la llamada 2 al LLM (tools: las mismas 4 herramientas):
+[
+  {
+    "role": "user",
+    "content": "¿Qué equipos de medición hay disponibles?"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_5n0mgfev",
+        "function": {
+          "index": 0,
+          "name": "listar_productos",
+          "arguments": {
+            "categoria": "medicion"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_name": "listar_productos",
+    "content": "{\"total\":2,\"productos\":[{\"clave\":\"OSC-100\",\"nombre\":\"Osciloscopio digital 100MHz\",\"categoria\":\"medicion\",\"existencia\":2},{\"clave\":\"MUL-050\",\"nombre\":\"Multimetro digital\",\"categoria\":\"medicion\",\"existencia\":15}]}"
+  }
+]
+Respuesta final del LLM, sin tool_calls:
+{
+  "message": {
+    "role": "assistant",
+    "content": "En el inventario del laboratorio hay dos equipos de medición disponibles:\n\n*   **Osciloscopio digital 100MHz (Clave: OSC-100)**: Hay 2 unidades.\n*   **Multímetro digital (Clave: MUL-050)**: Hay 15 unidades."
+  },
+  "done": true
+}
 
-Asistente: En el inventario del laboratorio hay los siguientes equipos de medición disponibles:
+Asistente: En el inventario del laboratorio hay dos equipos de medición disponibles:
 
-| Clave | Nombre | Existencia |
-|-------|--------|------------|
-| OSC-100 | Osciloscopio digital 100MHz | 2 unidades |
-| MUL-050 | Multimetro digital | 15 unidades |
-
-¿Necesitas apartar alguno de estos equipos o tienes alguna otra consulta?
+*   **Osciloscopio digital 100MHz (Clave: OSC-100)**: Hay 2 unidades.
+*   **Multímetro digital (Clave: MUL-050)**: Hay 15 unidades.
 
 Tú: /salir

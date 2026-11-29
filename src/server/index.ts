@@ -50,6 +50,12 @@ function buildServer() {
 const app = express();
 app.use(express.json());
 
+// Verificación rápida desde el navegador o curl: GET /health
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok", servidor: "inventario-laboratorio", mcp: `http://${config.server.host}:${config.server.port}${config.server.path}`,
+    herramientas: ["listar_productos", "consultar_existencia", "apartar_producto", "listar_apartados"] });
+});
+
 // Modo sin estado: un servidor/transporte nuevo por petición.
 app.post(config.server.path, async (req, res) => {
   const server = buildServer();

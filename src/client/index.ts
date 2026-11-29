@@ -13,11 +13,20 @@ const colors = { gray: "\x1b[90m", cyan: "\x1b[36m", yellow: "\x1b[33m", green: 
 const c = process.env.NO_COLOR ? Object.fromEntries(Object.keys(colors).map(k => [k, ""])) as typeof colors : colors;
 
 console.log(`${c.cyan}=== Asistente de inventario (MCP + LLM local) ===${c.reset}`);
-console.log(`Modelo LLM   : ${config.llm.model}`);
-console.log(`URL del LLM  : ${chatUrl} (${config.llm.provider})`);
-console.log(`Servidor MCP : ${config.mcp.url}\n`);
+console.log("Configuración efectiva");
+console.log(`  Modelo local : ${config.llm.model}`);
+console.log(`  API del LLM  : ${chatUrl} (${config.llm.provider})`);
+console.log(`  Servidor MCP : ${config.mcp.url}`);
+console.log(`  Modo detallado: ${config.client.verbose ? "sí (muestra JSON enviado/recibido del LLM)" : "no"}\n`);
+
+// Imprime JSON indentado en gris (solo en modo detallado).
+const dump = (titulo: string, obj: unknown) => {
+  if (!config.client.verbose) return;
+  console.log(`${c.gray}${titulo}\n${JSON.stringify(obj, null, 2)}${c.reset}`);
+};
 
 // 1. Conectar al servidor MCP y descubrir herramientas (equivalente a ListToolsAsync).
+console.log("Conectando al servidor MCP...");
 const mcp = new Client({ name: "chat-inventario", version: "1.0.0" });
 try {
   await mcp.connect(new StreamableHTTPClientTransport(new URL(config.mcp.url)));
@@ -46,36 +55,57 @@ const systemPrompt: Message = {
 };
 let messages: Message[] = [systemPrompt];
 
-async function chat(): Promise<Message> {
+async function chat(ronda: number): Promise<Message> {
+  const body = { model: config.llm.model, stream: false, think: false, messages, tools: ollamaTools, options: { temperature: 0 } };
+  if (ronda === 1) {
+    // Primera llamada: cuerpo completo (sin el mensaje system, para legibilidad).
+    dump(`Extracto del cuerpo enviado al LLM (POST ${config.llm.chatPath}):`,
+      { ...body, messages: messages.filter(m => m.role !== "system") });
+  } else {
+    dump(`Extracto del historial enviado en la llamada ${ronda} al LLM (tools: las mismas ${ollamaTools.length} herramientas):`,
+      messages.slice(messages.map(m => m.role).lastIndexOf("user")));
+  }
   const res = await fetch(chatUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: config.llm.model, messages, tools: ollamaTools, stream: false, options: { temperature: 0 } }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`LLM respondió ${res.status}: ${await res.text()}`);
-  return (await res.json()).message as Message;
+  const data = await res.json();
+  const { role, content, tool_calls } = data.message;
+  dump(tool_calls?.length ? "Respuesta del LLM: aún no responde al usuario; solicita herramienta(s)." : "Respuesta final del LLM, sin tool_calls:",
+    { message: { role, content, ...(tool_calls ? { tool_calls } : {}) }, done: data.done });
+  return data.message as Message;
 }
 
 async function procesar(pregunta: string) {
   messages.push({ role: "user", content: pregunta });
   for (let ronda = 1; ronda <= 8; ronda++) {
-    console.log(`${c.gray}[LLM] Enviando conversación (${messages.length} mensajes) y ${ollamaTools.length} herramientas...${c.reset}`);
-    const resp = await chat();
+    console.log(`${c.gray}[LLM] Llamada ${ronda}: enviando conversación (${messages.length} mensajes) y ${ollamaTools.length} herramientas...${c.reset}`);
+    const resp = await chat(ronda);
     messages.push({ role: "assistant", content: resp.content ?? "", tool_calls: resp.tool_calls });
     if (!resp.tool_calls?.length) {
+      // Respaldo: algunos modelos ocasionalmente devuelven contenido vacío; se le pide que redacte la respuesta.
+      if (!resp.content?.trim() && ronda < 8) {
+        messages.pop();
+        console.log(`${c.gray}[LLM] Respuesta vacía; se solicita al modelo que redacte la respuesta final.${c.reset}`);
+        messages.push({ role: "user", content: "Con base en los resultados de las herramientas, responde al usuario." });
+        continue;
+      }
       console.log(`\n${c.green}Asistente:${c.reset} ${resp.content}\n`);
       return;
     }
     for (const call of resp.tool_calls) {
       const { name, arguments: args } = call.function;
-      console.log(`${c.yellow}[MCP] Llamando herramienta: ${name}${c.reset}`);
+      console.log(`${c.yellow}[MCP] El modelo solicita: ${name}${c.reset}`);
       console.log(`${c.yellow}[MCP] Argumentos: ${JSON.stringify(args)}${c.reset}`);
+      console.log(`${c.yellow}[MCP] Llamando al servidor MCP (tools/call)...${c.reset}`);
       let texto: string;
       try {
         const result = await mcp.callTool({ name, arguments: args }); // equivalente a CallToolAsync
         const content = result.content as { type: string; text?: string }[];
         texto = content.map(x => x.text ?? "").join("\n") || "Sin resultado.";
-        console.log(`${result.isError ? c.red : c.yellow}[MCP] Resultado${result.isError ? " (error)" : ""}: ${texto}${c.reset}`);
+        console.log(`${result.isError ? c.red : c.yellow}[MCP] Resultado MCP${result.isError ? " (error)" : ""}: ${texto}${c.reset}`);
       } catch (e) {
         texto = JSON.stringify({ error: (e as Error).message });
         console.log(`${c.red}[MCP] Falló la llamada: ${texto}${c.reset}`);

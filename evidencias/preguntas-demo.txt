@@ -1,3 +1,5 @@
+¿Cuántas unidades hay del producto LAP-001?
+/nuevo
 ¿Cuántas unidades quedan del producto USB-010 y puedo apartar dos? Me llamo Jorge Moya.
 /nuevo
 Aparta 3 unidades del producto CAM-999 a nombre de Ana López.

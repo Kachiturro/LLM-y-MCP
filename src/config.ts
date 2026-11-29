@@ -1,11 +1,12 @@
-﻿import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-/** ConfiguraciÃ³n del proyecto: config.json < variables de entorno < argumentos CLI (--clave=valor). */
+/** Configuración del proyecto: config.json < variables de entorno < argumentos CLI (--clave=valor). */
 export interface AppConfig {
   server: { host: string; port: number; path: string };
   mcp: { url: string };
   llm: { provider: string; baseUrl: string; chatPath: string; model: string };
+  client: { verbose: boolean };
   dataFile: string;
 }
 
@@ -13,6 +14,7 @@ const defaults: AppConfig = {
   server: { host: "localhost", port: 5000, path: "/mcp" },
   mcp: { url: "http://localhost:5000/mcp" },
   llm: { provider: "ollama", baseUrl: "http://localhost:11434", chatPath: "/api/chat", model: "qwen3.5:9b" },
+  client: { verbose: true },
   dataFile: "data/inventario.json",
 };
 
@@ -33,6 +35,7 @@ export function loadConfig(): AppConfig {
     server: { ...defaults.server, ...fromFile.server },
     mcp: { ...defaults.mcp, ...fromFile.mcp },
     llm: { ...defaults.llm, ...fromFile.llm },
+    client: { ...defaults.client, ...fromFile.client },
     dataFile: fromFile.dataFile ?? defaults.dataFile,
   };
   const env = process.env;
@@ -43,6 +46,8 @@ export function loadConfig(): AppConfig {
   c.llm.baseUrl = args["llm-url"] ?? env.LLM_BASE_URL ?? c.llm.baseUrl;
   c.llm.chatPath = args["llm-path"] ?? env.LLM_CHAT_PATH ?? c.llm.chatPath;
   c.llm.model = args["model"] ?? env.LLM_MODEL ?? c.llm.model;
+  const verbose = args["verbose"] ?? env.CHAT_VERBOSE;
+  if (verbose !== undefined) c.client.verbose = !/^(false|0|no)$/i.test(verbose);
   c.dataFile = args["data"] ?? env.DATA_FILE ?? c.dataFile;
   return c;
 }

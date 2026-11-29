@@ -1,4 +1,4 @@
-﻿{
+{
   "server": { "host": "localhost", "port": 5000, "path": "/mcp" },
   "mcp": { "url": "http://localhost:5000/mcp" },
   "llm": {
@@ -7,5 +7,6 @@
     "chatPath": "/api/chat",
     "model": "qwen3.5:9b"
   },
+  "client": { "verbose": true },
   "dataFile": "data/inventario.json"
 }

@@ -8,7 +8,8 @@
     "server": "tsx src/server/index.ts",
     "chat": "tsx src/client/index.ts",
     "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "web": "tsx src/web/index.ts"
   },
   "keywords": [],
   "author": "",

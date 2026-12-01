@@ -8,6 +8,7 @@ export interface AppConfig {
   mcp: { url: string };
   llm: { provider: string; baseUrl: string; chatPath: string; model: string };
   client: { verbose: boolean };
+  web: { host: string; port: number };
   dataFile: string;
 }
 
@@ -16,6 +17,7 @@ const defaults: AppConfig = {
   mcp: { url: "http://localhost:5000/mcp" },
   llm: { provider: "ollama", baseUrl: "http://localhost:11434", chatPath: "/api/chat", model: "qwen3.5:9b" },
   client: { verbose: true },
+  web: { host: "localhost", port: 8080 },
   dataFile: "data/biblioteca.json",
 };
 
@@ -40,6 +42,7 @@ export function loadConfig(): AppConfig {
     mcp: { ...defaults.mcp, ...fromFile.mcp },
     llm: { ...defaults.llm, ...fromFile.llm },
     client: { ...defaults.client, ...fromFile.client },
+    web: { ...defaults.web, ...fromFile.web },
     dataFile: fromFile.dataFile ?? defaults.dataFile,
   };
   const env = process.env;
@@ -52,6 +55,8 @@ export function loadConfig(): AppConfig {
   c.llm.model = args["model"] ?? env.LLM_MODEL ?? c.llm.model;
   const verbose = args["verbose"] ?? env.CHAT_VERBOSE;
   if (verbose !== undefined) c.client.verbose = !/^(false|0|no)$/i.test(verbose);
+  c.web.host = args["web-host"] ?? env.WEB_HOST ?? c.web.host;
+  c.web.port = Number(args["web-port"] ?? env.WEB_PORT ?? c.web.port);
   c.dataFile = args["data"] ?? env.DATA_FILE ?? c.dataFile;
   return c;
 }

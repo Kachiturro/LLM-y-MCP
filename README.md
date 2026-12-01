@@ -30,6 +30,7 @@ src/config.ts              Carga de configuración (.env + variables de entorno 
 src/server/index.ts        Servidor MCP HTTP (Express + Streamable HTTP) y registro de herramientas
 src/server/biblioteca.ts   Lógica y validaciones de la biblioteca
 src/client/index.ts        Chat: descubre herramientas, llama a Ollama y ejecuta llamadas MCP
+src/web/                   Chat web opcional (mismo flujo, en el navegador)
 .env.example               Plantilla de configuración (se copia a .env, que no se sube)
 config.example.json        Alternativa opcional en JSON (se copia a config.json, que no se sube)
 data/biblioteca.json       Catálogo y préstamos iniciales
@@ -118,6 +119,17 @@ Después, como siempre: Ollama abierto y `npm run server`.
 4. `npm run chat`. El modelo se ejecuta en la GPU de la PC y la laptop solo envía y recibe texto.
 
 Notas: usar el nombre corto (`kachipc`) y no el nombre completo `*.ts.net`, porque Ollama rechaza con 403 los nombres de host que no reconoce. Para quitar el acceso: `tailscale serve --http=11434 off` y `tailscale serve --http=5000 off`.
+
+## Chat web opcional (URL privada)
+
+Además del chat de consola hay una página web mínima, solo con el chat, que hace el mismo flujo (descubre las herramientas MCP, llama al LLM y ejecuta las herramientas que pide). Cada respuesta muestra, desplegables, las herramientas usadas con sus argumentos y resultado.
+
+En la PC (con Ollama y `npm run server` corriendo):
+```bash
+npm run web                                   # abre http://localhost:8080
+tailscale serve --bg --http 80 http://localhost:8080
+```
+Desde cualquier dispositivo con Tailscale y la misma cuenta (laptop o teléfono, en cualquier red) se abre **`http://kachipc/`** en el navegador. No se publica en internet: solo los dispositivos de la cuenta de Tailscale pueden entrar. Para quitarlo: `tailscale serve --http=80 off`.
 
 ## Flujo implementado (src/client/index.ts)
 

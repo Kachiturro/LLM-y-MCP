@@ -111,14 +111,14 @@ Después, como siempre: Ollama abierto y `npm run server`.
 **En la otra laptop:**
 1. Instalar Tailscale e iniciar sesión con la misma cuenta.
 2. Clonar el repositorio, `npm install` y `copy .env.example .env`. No hace falta instalar Ollama ni descargar el modelo.
-3. En `.env`, apuntar a la PC (usar el nombre corto de la máquina, por ejemplo `kachipc`):
+3. En `.env`, apuntar a la PC (usar el nombre corto de la máquina, el que aparece en la app de Tailscale):
    ```
    MCP_URL=http://nombre-de-la-pc:5000/mcp
    LLM_BASE_URL=http://nombre-de-la-pc:11434
    ```
 4. `npm run chat`. El modelo se ejecuta en la GPU de la PC y la laptop solo envía y recibe texto.
 
-Notas: usar el nombre corto (`kachipc`) y no el nombre completo `*.ts.net`, porque Ollama rechaza con 403 los nombres de host que no reconoce. Para quitar el acceso: `tailscale serve --http=11434 off` y `tailscale serve --http=5000 off`.
+Notas: en la laptop se puede usar el nombre corto de la PC; en el teléfono conviene el nombre completo que muestra Tailscale (`nombre-de-la-pc.<tu-red>.ts.net`). Ollama rechaza con 403 los nombres que no reconoce, por eso para el LLM se usa el nombre corto. Para quitar el acceso: `tailscale serve --http=11434 off` y `tailscale serve --http=5000 off`.
 
 ## Chat web opcional (URL privada)
 
@@ -129,7 +129,7 @@ En la PC (con Ollama y `npm run server` corriendo):
 npm run web                                   # abre http://localhost:8080
 tailscale serve --bg --http 80 http://localhost:8080
 ```
-Desde cualquier dispositivo con Tailscale y la misma cuenta (laptop o teléfono, en cualquier red) se abre **`http://kachipc/`** en el navegador. No se publica en internet: solo los dispositivos de la cuenta de Tailscale pueden entrar. Para quitarlo: `tailscale serve --http=80 off`.
+Desde cualquier dispositivo con Tailscale y la misma cuenta (laptop o teléfono, en cualquier red) se abre **`http://nombre-de-la-pc/`** en el navegador (en iPhone, la dirección completa `http://nombre-de-la-pc.<tu-red>.ts.net/`). No se publica en internet: solo los dispositivos de la cuenta de Tailscale pueden entrar. Para quitarlo: `tailscale serve --http=80 off`.
 
 ## Flujo implementado (src/client/index.ts)
 

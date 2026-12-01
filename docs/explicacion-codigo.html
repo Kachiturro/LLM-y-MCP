@@ -33,6 +33,8 @@
 <p class="c"><br>Culiacán, Sinaloa, México</p>
 <p class="c">Diciembre de 2026</p>
 
+<p style="page-break-before: always">[[INDICE]]</p>
+
 <h1 style="page-break-before: always">1 Visión general</h1>
 <p>El proyecto tiene dos programas que se ejecutan en terminales separadas y se comunican por HTTP, más un tercer participante, Ollama, que ejecuta el modelo de lenguaje:</p>
 <ul>
@@ -158,10 +160,87 @@
 <p>Con <code>readline</code> lee líneas del usuario. <code>/salir</code> termina, <code>/nuevo</code> reinicia el historial dejando solo el mensaje de sistema, y cualquier otro texto se pasa a <code>procesar()</code>. Si la entrada viene de un archivo (por ejemplo <code>npm run chat &lt; preguntas.txt</code>), primero lee todas las líneas y las va mostrando; así se generaron las transcripciones y capturas de forma reproducible.</p>
 <pre>[[CODIGO:src/client/index.ts]]</pre>
 
-<h1>6 Datos: data/biblioteca.json</h1>
+<h1>6 Los mensajes MCP por dentro</h1>
+<p>MCP usa <b>JSON-RPC 2.0</b> sobre HTTP: el cliente envía un <code>POST /mcp</code> con un objeto <code>{ jsonrpc, id, method, params }</code> y el servidor responde con <code>{ jsonrpc, id, result }</code>. Con el transporte <i>Streamable HTTP</i> la respuesta llega como evento <code>event: message</code> / <code>data: {...}</code>. El SDK arma y lee estos mensajes; aquí se muestran los reales, obtenidos con <code>curl</code> contra el servidor del proyecto.</p>
+<h2>6.1 initialize</h2>
+<p>Primer mensaje de toda conexión. El cliente indica la versión del protocolo y el servidor responde con su nombre y sus capacidades (en este caso, <code>tools</code>).</p>
+<pre>Petición:  {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+            "capabilities":{},"clientInfo":{"name":"chat-biblioteca","version":"1.0.0"}}}
+Respuesta: {"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true}},
+            "serverInfo":{"name":"biblioteca-prestamos","version":"1.0.0"}},"jsonrpc":"2.0","id":1}</pre>
+<h2>6.2 tools/list</h2>
+<p>Es lo que hace <code>mcp.listTools()</code>. El servidor devuelve cada herramienta con su descripción y su <code>inputSchema</code> en JSON Schema, generado a partir del esquema <code>zod</code>. Extracto de una herramienta:</p>
+<pre>{"name":"prestar_libro",
+ "description":"Registra el préstamo de un libro a un usuario y genera un folio. Máximo 3 préstamos ...",
+ "inputSchema":{"type":"object",
+   "properties":{"clave":{"type":"string","description":"Clave del libro, por ejemplo SKG-002"},
+                 "usuario":{"type":"string","description":"Nombre completo de la persona ..."},
+                 "dias":{"type":"number","description":"Días de préstamo, entero de 1 a 21 ..."}},
+   "required":["clave","usuario"]}}</pre>
+<p>Este mismo <code>inputSchema</code> es el que el cliente copia en el campo <code>parameters</code> de cada herramienta que manda a Ollama. Los parámetros sin <code>.optional()</code> aparecen en <code>required</code>.</p>
+<h2>6.3 tools/call con resultado correcto</h2>
+<p>Es lo que hace <code>mcp.callTool()</code>. El resultado es una lista <code>content</code> con un bloque de texto que contiene el JSON que armó <code>run()</code>:</p>
+<pre>Petición:  {"jsonrpc":"2.0","id":3,"method":"tools/call",
+            "params":{"name":"consultar_disponibilidad","arguments":{"clave":"HYF-005"}}}
+Respuesta: {"result":{"content":[{"type":"text","text":"{\"clave\":\"HYF-005\",\"titulo\":\"Danza de dragones\",
+            ...,\"disponibles\":0,\"disponible\":false,\"prestamosActivos\":1,
+            \"proximaDevolucion\":\"2026-12-04\"}"}]},"jsonrpc":"2.0","id":3}</pre>
+<h2>6.4 tools/call con error controlado</h2>
+<p>Cuando <code>Biblioteca</code> lanza un error, la petición JSON-RPC <b>no</b> falla: el resultado lleva <code>isError: true</code> y el mensaje. Así el cliente lo pasa al modelo como un resultado más y el modelo lo explica.</p>
+<pre>Petición:  {"jsonrpc":"2.0","id":4,"method":"tools/call",
+            "params":{"name":"prestar_libro","arguments":{"clave":"HYF-005","usuario":"Jorge Rodriguez"}}}
+Respuesta: {"result":{"content":[{"type":"text","text":"{\"error\":\"No hay ejemplares disponibles de
+            'Danza de dragones' (HYF-005). La devolución más próxima es el 2026-12-04.\"}"}],
+            "isError":true},"jsonrpc":"2.0","id":4}</pre>
+<p>Para probarlo uno mismo con el servidor encendido (en una sola línea en Windows):</p>
+<pre>curl -X POST http://localhost:5000/mcp -H "Content-Type: application/json"
+     -H "Accept: application/json, text/event-stream"
+     -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"</pre>
+
+<h1>7 Recorrido completo de una pregunta</h1>
+<p>Este es el orden exacto en que se ejecuta el código cuando el usuario escribe <i>«¿Está disponible La llamada de Cthulhu de Lovecraft? Si hay ejemplares, préstamela por favor, soy Jorge Rodriguez.»</i> (figura 4 del reporte):</p>
+<table border="1" cellspacing="0" cellpadding="3" width="100%">
+<tr><th bgcolor="#D9D9D9" width="5%">#</th><th bgcolor="#D9D9D9" width="28%">Dónde</th><th bgcolor="#D9D9D9">Qué pasa</th></tr>
+<tr><td>1</td><td>cliente, bucle <code>for await</code></td><td>Lee la línea; no es <code>/salir</code> ni <code>/nuevo</code>, así que llama a <code>procesar(q)</code>.</td></tr>
+<tr><td>2</td><td>cliente, <code>procesar()</code></td><td>Agrega <code>{role:"user", content: pregunta}</code> al historial. Ronda 1.</td></tr>
+<tr><td>3</td><td>cliente, <code>chat(1)</code> → Ollama</td><td><code>POST /api/chat</code> con el historial y las 5 herramientas. El modelo no sabe la clave, así que responde <code>tool_calls: [buscar_libros({texto:"La llamada de Cthulhu"})]</code>.</td></tr>
+<tr><td>4</td><td>cliente → servidor</td><td>Imprime «El modelo solicita: buscar_libros» y los argumentos; <code>mcp.callTool()</code> envía <code>tools/call</code>.</td></tr>
+<tr><td>5</td><td>servidor, <code>registerTool</code> → <code>run()</code></td><td>El SDK valida que <code>texto</code> sea string y llama a <code>biblioteca.buscar()</code>.</td></tr>
+<tr><td>6</td><td><code>Biblioteca.buscar()</code></td><td>Normaliza el texto, lo divide en palabras (<code>llamada</code>, <code>cthulhu</code>), lee el JSON y encuentra LOV-001 con 2 disponibles.</td></tr>
+<tr><td>7</td><td>servidor → cliente</td><td><code>run()</code> empaqueta el resultado; el cliente lo imprime y lo agrega como <code>{role:"tool", tool_name:"buscar_libros", content}</code>.</td></tr>
+<tr><td>8</td><td>cliente, <code>chat(2)</code> → Ollama</td><td>Con el resultado en el historial, el modelo ya conoce la clave y pide <code>prestar_libro({clave:"LOV-001", usuario:"Jorge Rodriguez"})</code>.</td></tr>
+<tr><td>9</td><td><code>Biblioteca.prestar()</code></td><td>Valida, comprueba disponibilidad y límites, crea el folio PR-0002 con fecha límite a 14 días, descuenta el ejemplar y guarda el JSON.</td></tr>
+<tr><td>10</td><td>cliente, <code>chat(3)</code> → Ollama</td><td>El modelo recibe el folio y ya no pide herramientas: responde con texto.</td></tr>
+<tr><td>11</td><td>cliente, <code>procesar()</code></td><td>Como no hay <code>tool_calls</code>, imprime «Asistente: ...» y regresa al bucle para la siguiente pregunta.</td></tr>
+</table>
+
+<h1>8 Cómo agregar una herramienta nueva</h1>
+<p>Gracias a que el cliente descubre las herramientas al iniciar, para agregar una función <b>solo se modifica el servidor</b>. Ejemplo: una herramienta <code>renovar_prestamo</code> que extiende la fecha límite.</p>
+<p><b>Paso 1.</b> Agregar el método en <code>src/server/biblioteca.ts</code>, con sus validaciones:</p>
+<pre>renovar(folio: string, dias = 7) {
+  const db = this.load();
+  const p = db.prestamos.find(x =&gt; x.folio === folio.trim().toUpperCase());
+  if (!p) throw new Error(`No existe el préstamo con folio ${folio}.`);
+  if (p.devuelto) throw new Error(`El préstamo ${p.folio} ya fue devuelto.`);
+  const limite = new Date(p.fechaLimite); limite.setDate(limite.getDate() + dias);
+  p.fechaLimite = iso(limite);
+  this.save(db);
+  return { ok: true, folio: p.folio, nuevaFechaLimite: p.fechaLimite };
+}</pre>
+<p><b>Paso 2.</b> Registrarla en <code>buildServer()</code> de <code>src/server/index.ts</code> y agregar su nombre a <code>HERRAMIENTAS</code>:</p>
+<pre>server.registerTool("renovar_prestamo", {
+  description: "Extiende la fecha límite de un préstamo activo.",
+  inputSchema: {
+    folio: z.string().describe("Folio del préstamo, por ejemplo PR-0002"),
+    dias: z.number().optional().describe("Días a extender (7 por omisión)"),
+  },
+}, ({ folio, dias }) =&gt; run(() =&gt; biblioteca.renovar(folio, dias)));</pre>
+<p><b>Paso 3.</b> Reiniciar el servidor y el chat. El cliente la descubre con <code>listTools()</code> y el modelo empieza a usarla cuando el usuario pida «renueva mi préstamo PR-0002», sin cambiar una sola línea del cliente.</p>
+
+<h1>9 Datos: data/biblioteca.json</h1>
 <p>Tiene dos arreglos. <code>libros</code> incluye las cinco novelas de <i>Canción de hielo y fuego</i> (HYF-001 a HYF-005), cuatro de Stephen King (SKG), tres de Lovecraft (LOV), tres de Poe (POE) y seis de filosofía (FIL): Platón, Aristóteles, Marco Aurelio, Descartes, Nietzsche y Kant. <code>prestamos</code> empieza con PR-0001, un préstamo de <i>Danza de dragones</i> a Ana López, que deja ese libro sin ejemplares para probar el caso de error. Para volver al estado inicial: <code>git checkout data/biblioteca.json</code>.</p>
 
-<h1>7 Scripts auxiliares</h1>
+<h1>10 Scripts auxiliares</h1>
 <table border="1" cellspacing="0" cellpadding="3" width="100%">
 <tr><th bgcolor="#D9D9D9" width="30%">Script</th><th bgcolor="#D9D9D9">Uso</th></tr>
 <tr><td><code>iniciar-servidor.cmd</code>, <code>iniciar-chat.cmd</code></td><td>Atajos de Windows para abrir el servidor o el chat desde la carpeta del proyecto.</td></tr>
@@ -171,12 +250,34 @@
 <tr><td><code>html2odt.py</code>, <code>render_pages.py</code></td><td>Generan este documento y el reporte en ODT y PDF con LibreOffice.</td></tr>
 </table>
 
-<h1>8 Preguntas frecuentes para la exposición</h1>
+<h1>11 Preguntas frecuentes para la exposición</h1>
 <p><b>¿Dónde se decide qué herramienta usar?</b> En el modelo. El cliente solo envía la lista de herramientas y ejecuta lo que el modelo pide en <code>tool_calls</code>; no hay <i>if</i> que revise la pregunta.</p>
 <p><b>¿Qué pasa si el modelo manda un argumento inválido?</b> Si el tipo es incorrecto, el SDK de MCP lo rechaza por el esquema <code>zod</code>. Si el valor viola una regla (clave mal formada, días fuera de rango), <code>Biblioteca</code> lanza un error, <code>run()</code> lo devuelve con <code>isError</code> y el modelo lo explica.</p>
 <p><b>¿Por qué el servidor es «sin estado»?</b> Cada petición HTTP es independiente; el estado vive en el archivo JSON. Es más simple y permite varios clientes a la vez.</p>
 <p><b>¿Cómo se cambia el modelo o la dirección del servidor?</b> En <code>config.json</code>, con variables de entorno o con argumentos, por ejemplo <code>npm run chat -- --model=qwen2.5:7b --mcp-url=http://192.168.1.20:5000/mcp</code>.</p>
 <p><b>¿Qué equivale a ListToolsAsync y CallToolAsync?</b> <code>mcp.listTools()</code> y <code>mcp.callTool()</code> del SDK de TypeScript.</p>
+<p><b>¿Por qué un modelo local y no uno en la nube?</b> Lo pide la práctica, y además los datos no salen de la computadora y no hay costo por uso. Ollama expone una API HTTP compatible con herramientas (<code>/api/chat</code> con <code>tools</code>).</p>
+<p><b>¿Qué pasa si el modelo se queda pidiendo herramientas sin parar?</b> <code>procesar()</code> corta a las ocho rondas y muestra «Se alcanzó el límite de rondas de herramientas».</p>
+<p><b>¿El modelo puede saltarse las reglas, por ejemplo prestar un libro sin ejemplares?</b> No. El modelo solo puede <i>pedir</i> la herramienta; la regla se verifica en <code>Biblioteca.prestar()</code>, en el servidor. Por eso las reglas de negocio nunca se dejan en el mensaje de sistema.</p>
+<p><b>¿Por qué <code>temperature: 0</code>?</b> Hace que el modelo elija siempre la opción más probable, así las respuestas y las llamadas son más estables entre ejecuciones.</p>
+<p><b>¿Cómo se verificó que funciona?</b> Con <code>npm run typecheck</code> (tipos), con llamadas directas a <code>Biblioteca</code> para cada validación, con <code>curl</code> contra el servidor (sección 6) y con conversaciones reales en el chat (evidencias del reporte).</p>
+
+<h1>12 Glosario</h1>
+<table border="1" cellspacing="0" cellpadding="3" width="100%">
+<tr><th bgcolor="#D9D9D9" width="25%">Término</th><th bgcolor="#D9D9D9">Significado</th></tr>
+<tr><td>MCP</td><td><i>Model Context Protocol</i>. Protocolo abierto para que aplicaciones expongan herramientas y datos a modelos de lenguaje.</td></tr>
+<tr><td>Herramienta (<i>tool</i>)</td><td>Función que el servidor MCP publica con nombre, descripción y esquema de parámetros, y que el modelo puede pedir que se ejecute.</td></tr>
+<tr><td>LLM</td><td><i>Large Language Model</i>, modelo de lenguaje. Aquí, <code>qwen3.5:9b</code> ejecutado con Ollama.</td></tr>
+<tr><td>Ollama</td><td>Programa que descarga y ejecuta modelos de lenguaje localmente y ofrece una API HTTP en el puerto 11434.</td></tr>
+<tr><td><code>tool_calls</code></td><td>Campo de la respuesta de Ollama donde el modelo indica qué herramienta quiere usar y con qué argumentos.</td></tr>
+<tr><td>Mensaje <code>tool</code></td><td>Mensaje del historial con el resultado de una herramienta; le da al modelo los datos reales.</td></tr>
+<tr><td>Mensaje <code>system</code></td><td>Instrucciones generales para el modelo (rol, idioma, no inventar datos).</td></tr>
+<tr><td>JSON-RPC 2.0</td><td>Formato de mensajes petición/respuesta que usa MCP (<code>method</code>, <code>params</code>, <code>id</code>, <code>result</code>).</td></tr>
+<tr><td>Streamable HTTP</td><td>Transporte de MCP sobre HTTP: cada mensaje es un <code>POST</code> a <code>/mcp</code>.</td></tr>
+<tr><td>JSON Schema</td><td>Estándar para describir la forma de un objeto JSON; MCP y Ollama lo usan para los parámetros.</td></tr>
+<tr><td>zod</td><td>Librería de TypeScript para definir y validar esquemas de datos.</td></tr>
+<tr><td>Sin estado (<i>stateless</i>)</td><td>El servidor no guarda información entre peticiones HTTP; todo vive en el archivo de datos.</td></tr>
+</table>
 
 </body>
 </html>

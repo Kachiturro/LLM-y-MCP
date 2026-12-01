@@ -39,6 +39,8 @@
 <p class="c"><br>Culiacán, Sinaloa, México</p>
 <p class="c">Diciembre de 2026</p>
 
+<p style="page-break-before: always">[[INDICE]]</p>
+
 <h1 style="page-break-before: always">Introducción</h1>
 <p class="sangria">Los modelos de lenguaje responden con fluidez, pero por sí solos no conocen los datos de un sistema concreto ni pueden modificarlos; si se les pregunta por la disponibilidad de un libro, tienden a inventar la respuesta. El <i>Model Context Protocol</i> (MCP) resuelve este problema al definir una forma estándar para que una aplicación exponga herramientas, con nombre, descripción y esquema de parámetros, que el modelo puede solicitar y que el cliente ejecuta de verdad antes de que el modelo redacte su respuesta.</p>
 <p class="sangria">En esta práctica se construyó un asistente de consola para el área de préstamos de una biblioteca. Un servidor MCP accesible por HTTP expone cinco herramientas propias para buscar libros, consultar su disponibilidad, registrar préstamos y devoluciones y listar los préstamos activos. Un cliente de chat se conecta a ese servidor, descubre las herramientas y se las entrega a un modelo de lenguaje que se ejecuta localmente con Ollama. El modelo decide qué herramienta usar y con qué argumentos; el cliente realiza la llamada MCP real, agrega el resultado a la conversación y vuelve a consultar al modelo hasta obtener la respuesta final. El catálogo de prueba incluye la saga <i>Canción de hielo y fuego</i>, obras de Stephen King, H. P. Lovecraft y Edgar Allan Poe, y clásicos de filosofía.</p>

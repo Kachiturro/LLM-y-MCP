@@ -96,6 +96,29 @@ Preguntas de ejemplo:
 
 Para regresar los datos al estado inicial: `git checkout data/biblioteca.json`.
 
+## Acceso remoto desde otra laptop y otra red (Tailscale)
+
+Para usar el LLM y el servidor MCP de esta PC desde otra laptop en otra red, sin abrir puertos del router ni exponerlos a internet, se usa [Tailscale](https://tailscale.com) (VPN privada gratuita). Solo los dispositivos de la misma cuenta de Tailscale pueden conectarse.
+
+**En la PC que tiene Ollama y el servidor** (una sola vez; queda activo aunque se reinicie):
+```bash
+tailscale serve --bg --http 11434 http://127.0.0.1:11434
+tailscale serve --bg --http 5000 http://localhost:5000
+```
+Después, como siempre: Ollama abierto y `npm run server`.
+
+**En la otra laptop:**
+1. Instalar Tailscale e iniciar sesión con la misma cuenta.
+2. Clonar el repositorio, `npm install` y `copy .env.example .env`. No hace falta instalar Ollama ni descargar el modelo.
+3. En `.env`, apuntar a la PC (usar el nombre corto de la máquina, por ejemplo `kachipc`):
+   ```
+   MCP_URL=http://nombre-de-la-pc:5000/mcp
+   LLM_BASE_URL=http://nombre-de-la-pc:11434
+   ```
+4. `npm run chat`. El modelo se ejecuta en la GPU de la PC y la laptop solo envía y recibe texto.
+
+Notas: usar el nombre corto (`kachipc`) y no el nombre completo `*.ts.net`, porque Ollama rechaza con 403 los nombres de host que no reconoce. Para quitar el acceso: `tailscale serve --http=11434 off` y `tailscale serve --http=5000 off`.
+
 ## Flujo implementado (src/client/index.ts)
 
 1. Conexión MCP y `client.listTools()` (equivale a `ListToolsAsync`) al iniciar.

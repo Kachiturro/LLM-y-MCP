@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Asistente de préstamos de biblioteca con MCP y un LLM local</title>
+<style>
+  body { font-family: Arial, "Liberation Sans", sans-serif; font-size: 12pt; line-height: 1.5; }
+  h1 { font-family: Arial; font-size: 14pt; font-weight: bold; margin-top: 12pt; margin-bottom: 6pt; }
+  h2 { font-family: Arial; font-size: 12pt; font-weight: bold; margin-top: 10pt; margin-bottom: 4pt; }
+  p { text-align: justify; margin-top: 0pt; margin-bottom: 6pt; }
+  p.c { text-align: center; margin: 0; }
+  p.sangria { text-indent: 1.27cm; }
+  td, th { font-family: Arial; font-size: 10pt; vertical-align: top; }
+  pre { font-family: "Liberation Mono", Consolas, monospace; font-size: 8.5pt; line-height: 1.15; }
+  .cap { text-align: center; font-size: 11pt; margin-top: 4pt; margin-bottom: 0pt; }
+  .fuente { text-align: center; font-size: 10pt; font-style: italic; margin-top: 0pt; margin-bottom: 10pt; }
+  .fig { text-align: center; margin-top: 6pt; margin-bottom: 0pt; }
+</style>
+</head>
+<body>
+
+<p class="c"><br><br><font size="4"><b>TECNOLÓGICO NACIONAL DE MÉXICO</b></font></p>
+<p class="c"><font size="4"><b>Instituto Tecnológico de Culiacán</b></font></p>
+<p class="c">Departamento de Sistemas y Computación</p>
+<p class="c"><img src="assets/logo-itc.png" width="96" height="96"></p>
+<p class="c"><br><b>INGENIERÍA WEB</b></p>
+<p class="c">Práctica: asistente con MCP y un LLM local</p>
+<p class="c"><br><font size="5"><b>Asistente de préstamos de biblioteca</b></font></p>
+<p class="c"><b>Servidor MCP por HTTP y cliente de consola que usa un modelo de lenguaje local (Ollama) para consultar y registrar préstamos de libros</b></p>
+<p class="c"><br>Jorge Luis Rodriguez Campos</p>
+<p class="c">Número de control 22170794</p>
+<p class="c">Ingeniería en Sistemas Computacionales</p>
+<p class="c"><br>Institución</p>
+<p class="c">Instituto Tecnológico de Culiacán</p>
+<p class="c"><br>Profesor</p>
+<p class="c">Jorge Guillermo Moya Plazuelos</p>
+<p class="c"><br>Repositorio</p>
+<p class="c"><a href="https://github.com/Kachiturro/LLM-y-MCP">https://github.com/Kachiturro/LLM-y-MCP</a></p>
+<p class="c"><br>Culiacán, Sinaloa, México</p>
+<p class="c">Diciembre de 2026</p>
+
+<h1 style="page-break-before: always">Introducción</h1>
+<p class="sangria">Los modelos de lenguaje responden con fluidez, pero por sí solos no conocen los datos de un sistema concreto ni pueden modificarlos; si se les pregunta por la disponibilidad de un libro, tienden a inventar la respuesta. El <i>Model Context Protocol</i> (MCP) resuelve este problema al definir una forma estándar para que una aplicación exponga herramientas, con nombre, descripción y esquema de parámetros, que el modelo puede solicitar y que el cliente ejecuta de verdad antes de que el modelo redacte su respuesta.</p>
+<p class="sangria">En esta práctica se construyó un asistente de consola para el área de préstamos de una biblioteca. Un servidor MCP accesible por HTTP expone cinco herramientas propias para buscar libros, consultar su disponibilidad, registrar préstamos y devoluciones y listar los préstamos activos. Un cliente de chat se conecta a ese servidor, descubre las herramientas y se las entrega a un modelo de lenguaje que se ejecuta localmente con Ollama. El modelo decide qué herramienta usar y con qué argumentos; el cliente realiza la llamada MCP real, agrega el resultado a la conversación y vuelve a consultar al modelo hasta obtener la respuesta final. El catálogo de prueba incluye la saga <i>Canción de hielo y fuego</i>, obras de Stephen King, H. P. Lovecraft y Edgar Allan Poe, y clásicos de filosofía.</p>
+<p class="sangria">El reporte describe el objetivo, la herramienta elegida y sus validaciones, la arquitectura y el flujo implementado, la configuración, las instrucciones para reproducir la práctica, la elección del modelo local y las evidencias requeridas por el documento de la práctica.</p>
+
+<h1>1 Objetivo</h1>
+<p class="sangria">Construir un asistente de consola que use un modelo de lenguaje local para decidir cuándo invocar herramientas propias expuestas mediante MCP, demostrando la comunicación completa:</p>
+<pre>usuario -&gt; cliente/chat -&gt; LLM local -&gt; llamada MCP -&gt; herramienta -&gt; LLM local -&gt; respuesta al usuario</pre>
+<p class="sangria">Para cumplirlo se plantearon los siguientes objetivos específicos:</p>
+<ol>
+<li><p>Programar un servidor MCP accesible por HTTP, con host y puerto configurables, que exponga herramientas propias con nombre, descripción y esquema de parámetros claros.</p></li>
+<li><p>Validar las entradas de cada herramienta y devolver mensajes de error comprensibles.</p></li>
+<li><p>Programar un cliente de chat que descubra las herramientas al iniciar, envíe al LLM la conversación y las definiciones, ejecute las llamadas MCP que el modelo solicite y continúe hasta la respuesta final.</p></li>
+<li><p>Mantener fuera del código la dirección del servidor MCP, la URL del LLM y el nombre del modelo, y mostrarlas al iniciar.</p></li>
+</ol>
+
+<h1>2 Herramienta elegida: préstamos de biblioteca</h1>
+<p class="sangria">De las ideas propuestas en el documento de la práctica se eligió la de administrar los préstamos de una biblioteca. Requiere parámetros con significado (clave del libro, nombre del usuario, días de préstamo, folio), reglas de negocio que se deben validar (ejemplares disponibles, límite de préstamos por usuario, plazos) y respuestas estructuradas. No corresponde a ninguna de las herramientas prohibidas.</p>
+<p class="sangria">El servidor MCP se llama <code>biblioteca-prestamos</code> y guarda el catálogo y los préstamos en el archivo <code>data/biblioteca.json</code>. El catálogo de prueba tiene 21 libros en cinco categorías: fantasía, terror, poesía, aventura y filosofía. Uno de ellos, <i>Danza de dragones</i> (HYF-005), está prestado desde el inicio para poder demostrar el caso sin ejemplares. Las herramientas se describen en la tabla 1.</p>
+
+<table border="1" cellspacing="0" cellpadding="4" width="100%">
+<tr><th bgcolor="#D9D9D9" width="24%">Herramienta</th><th bgcolor="#D9D9D9" width="30%">Parámetros</th><th bgcolor="#D9D9D9">Función</th></tr>
+<tr><td><code>buscar_libros</code></td><td><code>texto</code> (opcional), <code>categoria</code> (opcional)</td><td>Busca por título, autor o saga y/o categoría. Divide el texto en palabras e ignora acentos y mayúsculas.</td></tr>
+<tr><td><code>consultar_disponibilidad</code></td><td><code>clave</code> (formato AAA-000)</td><td>Devuelve ejemplares totales y disponibles; si no hay, la fecha de devolución más próxima.</td></tr>
+<tr><td><code>prestar_libro</code></td><td><code>clave</code>, <code>usuario</code>, <code>dias</code> (opcional, 1 a 21; 14 por omisión)</td><td>Registra el préstamo, descuenta un ejemplar y genera un folio PR-0000 con fecha límite.</td></tr>
+<tr><td><code>devolver_libro</code></td><td><code>folio</code> (formato PR-0000)</td><td>Registra la devolución, repone el ejemplar e indica los días de retraso.</td></tr>
+<tr><td><code>listar_prestamos</code></td><td><code>usuario</code> (opcional), <code>incluirDevueltos</code> (opcional)</td><td>Lista los préstamos con su fecha límite e indica si están vencidos.</td></tr>
+</table>
+<p class="cap"><b>Tabla 1.</b> Herramientas expuestas por el servidor MCP.</p>
+<p class="fuente">Elaboración propia.</p>
+
+<h2>2.1 Validaciones y mensajes de error</h2>
+<p class="sangria">Cuando una entrada no es válida o una regla de negocio no se cumple, la herramienta no lanza una excepción hacia el cliente: devuelve un resultado MCP con <code>isError: true</code> y un JSON <code>{"error": "..."}</code> redactado para que el modelo pueda explicarlo al usuario. La tabla 2 resume los casos validados.</p>
+<table border="1" cellspacing="0" cellpadding="4" width="100%">
+<tr><th bgcolor="#D9D9D9" width="34%">Caso</th><th bgcolor="#D9D9D9">Mensaje devuelto</th></tr>
+<tr><td>Búsqueda sin texto ni categoría</td><td>Indique un texto de búsqueda (título, autor o saga) o una categoría.</td></tr>
+<tr><td>Categoría inexistente</td><td>Categoría inválida 'cocina'. Categorías válidas: fantasia, terror, poesia, aventura, filosofia.</td></tr>
+<tr><td>Clave vacía o con formato inválido</td><td>Formato de clave inválido 'abc'. Use el formato AAA-000, por ejemplo HYF-001.</td></tr>
+<tr><td>Libro inexistente</td><td>No existe el libro 'ZZZ-999'. Use buscar_libros para conocer las claves.</td></tr>
+<tr><td>Sin ejemplares disponibles</td><td>No hay ejemplares disponibles de 'Danza de dragones' (HYF-005). La devolución más próxima es el 2026-12-04.</td></tr>
+<tr><td>Usuario vacío</td><td>El nombre del usuario es obligatorio (mínimo 3 caracteres).</td></tr>
+<tr><td>Días fuera de rango</td><td>Los días de préstamo deben ser un entero entre 1 y 21.</td></tr>
+<tr><td>Más de 3 préstamos activos</td><td>Jorge Rodriguez ya tiene 3 préstamos activos; el máximo es 3.</td></tr>
+<tr><td>Mismo libro dos veces</td><td>Jorge Rodriguez ya tiene prestado 'Meditaciones' (FIL-003).</td></tr>
+<tr><td>Folio inválido, inexistente o ya devuelto</td><td>No existe el préstamo con folio PR-0099.</td></tr>
+</table>
+<p class="cap"><b>Tabla 2.</b> Validaciones de las herramientas y mensajes de error.</p>
+<p class="fuente">Elaboración propia.</p>
+
+<h1>3 Arquitectura y flujo</h1>
+<p class="sangria">La solución se escribió en TypeScript sobre Node.js, con el SDK oficial de MCP (<code>@modelcontextprotocol/sdk</code>). El documento de la práctica deja libre el stack; los métodos <code>listTools()</code> y <code>callTool()</code> del SDK de TypeScript son los equivalentes de <code>ListToolsAsync</code> y <code>CallToolAsync</code> del ejemplo en C#. La tabla 3 muestra los componentes.</p>
+<table border="1" cellspacing="0" cellpadding="4" width="100%">
+<tr><th bgcolor="#D9D9D9" width="22%">Componente</th><th bgcolor="#D9D9D9" width="30%">Archivo</th><th bgcolor="#D9D9D9">Responsabilidad</th></tr>
+<tr><td>Servidor MCP</td><td><code>src/server/index.ts</code></td><td>Registra las cinco herramientas y las publica por HTTP (Express y transporte <i>Streamable HTTP</i>) en <code>/mcp</code>; ofrece <code>/health</code> para verificación.</td></tr>
+<tr><td>Lógica de negocio</td><td><code>src/server/biblioteca.ts</code></td><td>Búsquedas, préstamos, devoluciones, validaciones y persistencia en JSON.</td></tr>
+<tr><td>Cliente de chat</td><td><code>src/client/index.ts</code></td><td>Conexión MCP, descubrimiento de herramientas, conversación con Ollama y ciclo de llamadas.</td></tr>
+<tr><td>Configuración</td><td><code>src/config.ts</code>, <code>config.example.json</code></td><td>Lee archivo, variables de entorno y argumentos de línea de comandos.</td></tr>
+<tr><td>Datos</td><td><code>data/biblioteca.json</code></td><td>Catálogo inicial y préstamos.</td></tr>
+</table>
+<p class="cap"><b>Tabla 3.</b> Componentes de la solución.</p>
+<p class="fuente">Elaboración propia.</p>
+
+<h2>3.1 Flujo de cada consulta</h2>
+<ol>
+<li><p>Al iniciar, el cliente se conecta al servidor MCP y descubre sus herramientas con <code>client.listTools()</code>.</p></li>
+<li><p>Las definiciones MCP se convierten al formato <code>tools</code> de Ollama y se envían, junto con la conversación, a <code>POST /api/chat</code>.</p></li>
+<li><p>Si la respuesta del modelo contiene <code>tool_calls</code>, el cliente muestra el nombre y los argumentos, ejecuta la herramienta real con <code>client.callTool()</code> y muestra el resultado.</p></li>
+<li><p>El resultado se agrega al historial como mensaje de tipo <code>tool</code>.</p></li>
+<li><p>Se hace otra llamada al modelo con el historial actualizado. Si pide más herramientas, el ciclo se repite (hasta ocho rondas) hasta que devuelve un mensaje sin llamadas pendientes, que se muestra como respuesta final.</p></li>
+</ol>
+<p class="sangria">El código no contiene reglas <i>if/else</i> que reconozcan preguntas: la decisión de qué herramienta usar y con qué argumentos proviene del modelo local. El mensaje de sistema solo describe el rol del asistente y le indica no inventar claves, folios ni disponibilidad.</p>
+
+<h1>4 Configuración</h1>
+<p class="sangria">Ningún dato de red ni el nombre del modelo quedan fijos exclusivamente en el código. La prioridad es: argumentos de línea de comandos, variables de entorno, archivo <code>config.json</code> y, al final, valores por omisión. El archivo de ejemplo, sin secretos, es <code>config.example.json</code>:</p>
+<pre>{
+  "server": { "host": "localhost", "port": 5000, "path": "/mcp" },
+  "mcp": { "url": "http://localhost:5000/mcp" },
+  "llm": {
+    "provider": "ollama",
+    "baseUrl": "http://localhost:11434",
+    "chatPath": "/api/chat",
+    "model": "qwen3.5:9b"
+  },
+  "client": { "verbose": true },
+  "dataFile": "data/biblioteca.json"
+}</pre>
+<table border="1" cellspacing="0" cellpadding="4" width="100%">
+<tr><th bgcolor="#D9D9D9">Dato</th><th bgcolor="#D9D9D9">config.json</th><th bgcolor="#D9D9D9">Variable de entorno</th><th bgcolor="#D9D9D9">Argumento</th></tr>
+<tr><td>Host, puerto y ruta del servidor</td><td>server.host, port, path</td><td>MCP_HOST, MCP_PORT, MCP_PATH</td><td>--host= --port= --path=</td></tr>
+<tr><td>URL del servidor MCP (cliente)</td><td>mcp.url</td><td>MCP_URL</td><td>--mcp-url=</td></tr>
+<tr><td>URL y ruta del LLM</td><td>llm.baseUrl, chatPath</td><td>LLM_BASE_URL, LLM_CHAT_PATH</td><td>--llm-url= --llm-path=</td></tr>
+<tr><td>Modelo</td><td>llm.model</td><td>LLM_MODEL</td><td>--model=</td></tr>
+<tr><td>Modo detallado</td><td>client.verbose</td><td>CHAT_VERBOSE</td><td>--verbose=</td></tr>
+</table>
+<p class="cap"><b>Tabla 4.</b> Parámetros de configuración y formas de modificarlos.</p>
+<p class="fuente">Elaboración propia.</p>
+<p class="sangria">Al arrancar, el cliente imprime la configuración efectiva: modelo, URL del LLM y URL del servidor MCP (figura 3). Con el modo detallado activo, además imprime el JSON enviado a <code>/api/chat</code>, la respuesta con <code>tool_calls</code>, el historial de la segunda llamada y la respuesta final, como en el apéndice B del documento de la práctica (figura 5).</p>
+
+<h1>5 Instalación y ejecución</h1>
+<p class="sangria">Se requiere Node.js 20 o superior y Ollama. Los pasos para reproducir la práctica son:</p>
+<pre>git clone https://github.com/Kachiturro/LLM-y-MCP.git
+cd LLM-y-MCP
+npm install
+ollama pull qwen3.5:9b
+copy config.example.json config.json</pre>
+<p class="sangria">En una terminal se inicia el servidor MCP con <code>npm run server</code>; su estado puede comprobarse en <code>http://localhost:5000/health</code>. En otra terminal se inicia el chat con <code>npm run chat</code>. Dentro del chat se pueden hacer varias consultas seguidas; <code>/nuevo</code> reinicia la conversación y <code>/salir</code> termina. Para exponer el servidor a otros equipos de la red se usa <code>npm run server -- --host=0.0.0.0</code>, y para devolver los datos a su estado inicial, <code>git checkout data/biblioteca.json</code>.</p>
+
+<h1>6 Elección del modelo local</h1>
+<p class="sangria">Las pruebas se realizaron en un equipo con tarjeta gráfica NVIDIA RTX 4060 de 8 GB y 32 GB de memoria, con Ollama 0.40. Se compararon tres modelos que admiten llamadas a herramientas ejecutando la misma demostración con el script <code>scripts/bench.mjs</code> (tabla 5).</p>
+<table border="1" cellspacing="0" cellpadding="4" width="100%">
+<tr><th bgcolor="#D9D9D9" width="22%">Modelo</th><th bgcolor="#D9D9D9" width="14%">Tamaño</th><th bgcolor="#D9D9D9">Observaciones</th></tr>
+<tr><td>qwen2.5:7b</td><td>4.7 GB</td><td>Usó bien las herramientas y fue el más rápido; respuestas más escuetas.</td></tr>
+<tr><td><b>qwen3.5:9b</b> (elegido)</td><td>6.6 GB</td><td>Correcto en todas las pruebas, encadena llamadas (buscar y después prestar) y explica mejor los errores.</td></tr>
+<tr><td>gemma4:12b</td><td>8.0 GB</td><td>No cabe completo en 8 GB de VRAM y fue el más lento; en una de las corridas afirmó haber hecho una operación sin llamar a la herramienta.</td></tr>
+</table>
+<p class="cap"><b>Tabla 5.</b> Comparación de modelos locales.</p>
+<p class="fuente">Elaboración propia.</p>
+
+<h1>7 Evidencias</h1>
+<p class="sangria">Las capturas se tomaron ejecutando el servidor y el chat en terminales reales con el modelo <code>qwen3.5:9b</code>. Antes de cada demostración se restauró <code>data/biblioteca.json</code> para partir del mismo estado. Las imágenes originales y la transcripción completa están en la carpeta <code>evidencias</code> del repositorio: <a href="https://github.com/Kachiturro/LLM-y-MCP/tree/main/evidencias">https://github.com/Kachiturro/LLM-y-MCP/tree/main/evidencias</a>.</p>
+
+<h2>7.1 Servidor MCP iniciado y accesible</h2>
+<p class="sangria">La figura 1 muestra el servidor escuchando en <code>http://localhost:5000/mcp</code> con sus cinco herramientas, y la figura 2, la verificación por HTTP desde el navegador.</p>
+<p class="fig"><img src="../evidencias/capturas/01-servidor.png" width="560"></p>
+<p class="cap"><b>Figura 1.</b> Servidor MCP <code>biblioteca-prestamos</code> iniciado.</p>
+<p class="fuente">Captura de pantalla propia.</p>
+<p class="fig"><img src="../evidencias/capturas/02-health.png" width="520"></p>
+<p class="cap"><b>Figura 2.</b> Respuesta de <code>GET /health</code> en el navegador.</p>
+<p class="fuente">Captura de pantalla propia.</p>
+
+<h2>7.2 Configuración efectiva y descubrimiento de herramientas</h2>
+<p class="sangria">Al iniciar, el cliente muestra el modelo, la URL del LLM y la URL del servidor MCP; después se conecta, descubre las cinco herramientas y atiende la primera consulta con una llamada MCP real a <code>buscar_libros</code> (figura 3).</p>
+<p class="fig"><img src="../evidencias/capturas/03-chat-inicio.png" width="600"></p>
+<p class="cap"><b>Figura 3.</b> Configuración efectiva, herramientas descubiertas y primera consulta.</p>
+<p class="fuente">Captura de pantalla propia.</p>
+
+<h2>7.3 Conversación con llamadas MCP y respuesta final</h2>
+<p class="sangria">En la figura 4 el usuario pregunta si está disponible <i>La llamada de Cthulhu</i> y pide que se la presten. El modelo decide primero buscar el libro y, con la clave obtenida (LOV-001), hace una segunda llamada para registrar el préstamo. La respuesta final se basa en el folio y la fecha límite que devolvió el servidor.</p>
+<p class="fig"><img src="../evidencias/capturas/04-chat-prestamo.png" width="600"></p>
+<p class="cap"><b>Figura 4.</b> Llamadas encadenadas: <code>buscar_libros</code> y <code>prestar_libro</code>.</p>
+<p class="fuente">Captura de pantalla propia.</p>
+<p class="sangria">La figura 5 muestra, con el modo detallado activo, la parte final del intercambio con el modelo para la pregunta «¿Cuántos ejemplares hay del libro HYF-001?»: la respuesta con <code>tool_calls</code>, el historial de la segunda llamada con el mensaje <code>tool</code> y la respuesta final sin <code>tool_calls</code>. Esto permite verificar que el dato de tres ejemplares proviene de la llamada MCP y no fue inventado por el modelo.</p>
+<p class="fig"><img src="../evidencias/capturas/05-detalle-json.png" width="560"></p>
+<p class="cap"><b>Figura 5.</b> Detalle del JSON intercambiado con el LLM, equivalente al apéndice B.</p>
+<p class="fuente">Captura de pantalla propia.</p>
+
+<h2>7.4 Validación y error controlado</h2>
+<p class="sangria">En la figura 6 se pide prestar <i>Danza de dragones</i> por 30 días. El modelo ajusta los días al máximo permitido y llama a <code>prestar_libro</code>; el servidor responde con un error controlado porque no hay ejemplares e informa la fecha de devolución más próxima, y el modelo lo explica al usuario.</p>
+<p class="fig"><img src="../evidencias/capturas/06-chat-error.png" width="600"></p>
+<p class="cap"><b>Figura 6.</b> Error controlado: libro sin ejemplares disponibles.</p>
+<p class="fuente">Captura de pantalla propia.</p>
+
+<h2>7.5 Varias consultas en una misma ejecución</h2>
+<p class="sangria">La figura 7 muestra la parte final de una sesión con varias consultas: búsqueda por categoría, préstamo de <i>Meditaciones</i> por siete días, consulta de los préstamos activos del usuario, reinicio de la conversación con <code>/nuevo</code> y un segundo error controlado al intentar devolver un folio inexistente. La figura 8 muestra el registro del servidor con las peticiones <code>initialize</code>, <code>tools/list</code> y <code>tools/call</code> recibidas.</p>
+<p class="fig"><img src="../evidencias/capturas/07-chat-varias.png" width="560"></p>
+<p class="cap"><b>Figura 7.</b> Varias consultas, comando <code>/nuevo</code> y folio inexistente.</p>
+<p class="fuente">Captura de pantalla propia.</p>
+<p class="fig"><img src="../evidencias/capturas/08-servidor-peticiones.png" width="540"></p>
+<p class="cap"><b>Figura 8.</b> Peticiones MCP registradas por el servidor.</p>
+<p class="fuente">Captura de pantalla propia.</p>
+
+<h1>8 Conclusiones</h1>
+<p class="sangria">Se implementó un servidor MCP accesible por HTTP con cinco herramientas propias, validadas y documentadas, y un cliente de consola que las descubre y las pone a disposición de un modelo de lenguaje ejecutado localmente con Ollama. Las evidencias muestran que el modelo decide por sí mismo qué herramienta usar, encadena llamadas cuando la tarea lo requiere y redacta la respuesta a partir de datos reales del servidor, incluidos los casos de error.</p>
+<p class="sangria">La práctica también mostró que el modelo elegido influye en la confiabilidad: los modelos pequeños que caben completos en la memoria de video responden más rápido, pero no todos siguen con la misma fidelidad el resultado de las herramientas. Por eso las reglas de negocio se validan en el servidor y no se delegan al modelo. Como mejoras se proponen guardar los datos en SQLite, agregar autenticación al servidor MCP y una interfaz web para el chat.</p>
+
+<h1>9 Referencias</h1>
+<p>Anthropic. (2024). <i>Model Context Protocol: Specification</i>. https://modelcontextprotocol.io/specification</p>
+<p>Model Context Protocol. (2025). <i>TypeScript SDK</i> [Software]. GitHub. https://github.com/modelcontextprotocol/typescript-sdk</p>
+<p>Moya Plazuelos, J. G. (2026). <i>Práctica: asistente con MCP y un LLM local</i> [Documento de la práctica, Ingeniería Web]. Instituto Tecnológico de Culiacán.</p>
+<p>Ollama. (2025). <i>Ollama API: chat with tools</i>. https://github.com/ollama/ollama/blob/main/docs/api.md</p>
+
+</body>
+</html>

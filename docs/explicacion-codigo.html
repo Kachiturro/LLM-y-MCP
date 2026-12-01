@@ -64,7 +64,9 @@
 <tr><th bgcolor="#D9D9D9" width="32%">Archivo</th><th bgcolor="#D9D9D9">Qué hace</th></tr>
 <tr><td><code>package.json</code></td><td>Dependencias y comandos <code>npm run server</code>, <code>npm run chat</code>, <code>npm run build</code> y <code>npm run typecheck</code>.</td></tr>
 <tr><td><code>tsconfig.json</code></td><td>Opciones del compilador de TypeScript (módulos ES, modo estricto).</td></tr>
-<tr><td><code>config.example.json</code></td><td>Configuración de ejemplo; se copia a <code>config.json</code>.</td></tr>
+<tr><td><code>.env.example</code></td><td>Plantilla de configuración; se copia a <code>.env</code>, que está en <code>.gitignore</code> y no se sube.</td></tr>
+<tr><td><code>config.example.json</code></td><td>Alternativa opcional en JSON; se copia a <code>config.json</code> (tampoco se sube).</td></tr>
+<tr><td><code>.gitignore</code></td><td>Excluye del repositorio <code>node_modules</code>, <code>.env</code>, <code>config.json</code> y archivos temporales.</td></tr>
 <tr><td><code>src/config.ts</code></td><td>Lee y combina la configuración del archivo, las variables de entorno y los argumentos.</td></tr>
 <tr><td><code>src/server/biblioteca.ts</code></td><td>Reglas de negocio de la biblioteca: buscar, consultar, prestar, devolver y listar.</td></tr>
 <tr><td><code>src/server/index.ts</code></td><td>Servidor MCP: registra las herramientas y las publica por HTTP con Express.</td></tr>
@@ -84,11 +86,11 @@
 </table>
 
 <h1>2 Configuración: src/config.ts</h1>
-<p>Este módulo exporta <code>loadConfig()</code>, que usan tanto el servidor como el cliente. Construye un objeto <code>AppConfig</code> en cuatro capas, de menor a mayor prioridad:</p>
+<p>Este módulo exporta <code>loadConfig()</code>, que usan tanto el servidor como el cliente. Primero carga el archivo <code>.env</code> (u otro indicado con <code>--env=</code>) en <code>process.env</code> con la función nativa de Node <code>process.loadEnvFile()</code>, que no sobrescribe variables ya definidas en el sistema. Después construye un objeto <code>AppConfig</code> en capas, de menor a mayor prioridad:</p>
 <ol>
 <li><p><b>Valores por omisión</b> (constante <code>defaults</code>): servidor en <code>localhost:5000/mcp</code>, Ollama en <code>localhost:11434</code>, modelo <code>qwen3.5:9b</code>.</p></li>
-<li><p><b>Archivo JSON</b>: <code>config.json</code>, u otro indicado con <code>--config=</code> o <code>CONFIG_FILE</code>. Se mezcla sección por sección con el operador <i>spread</i> (<code>{ ...defaults.server, ...fromFile.server }</code>), así que el archivo puede traer solo algunos campos. Se elimina el BOM inicial por si el archivo se guardó con Notepad.</p></li>
-<li><p><b>Variables de entorno</b>: <code>MCP_HOST</code>, <code>MCP_PORT</code>, <code>MCP_URL</code>, <code>LLM_MODEL</code>, etc.</p></li>
+<li><p><b>Archivo JSON opcional</b>: <code>config.json</code>, u otro indicado con <code>--config=</code> o <code>CONFIG_FILE</code>. Se mezcla sección por sección con el operador <i>spread</i> (<code>{ ...defaults.server, ...fromFile.server }</code>), así que el archivo puede traer solo algunos campos. Se elimina el BOM inicial por si el archivo se guardó con Notepad.</p></li>
+<li><p><b>Variables de entorno</b>, ya sea del archivo <code>.env</code> o del sistema: <code>MCP_HOST</code>, <code>MCP_PORT</code>, <code>MCP_URL</code>, <code>LLM_MODEL</code>, etc.</p></li>
 <li><p><b>Argumentos de línea de comandos</b>: la función <code>cliArgs()</code> recorre <code>process.argv</code> y toma los que tienen forma <code>--clave=valor</code>.</p></li>
 </ol>
 <p>Cada campo se resuelve con el operador <code>??</code> (<i>nullish coalescing</i>): <code>args["model"] ?? env.LLM_MODEL ?? c.llm.model</code> toma el primer valor definido. El campo <code>verbose</code> se convierte a booleano: cualquier valor distinto de <code>false</code>, <code>0</code> o <code>no</code> lo activa.</p>
@@ -254,7 +256,8 @@ Respuesta: {"result":{"content":[{"type":"text","text":"{\"error\":\"No hay ejem
 <p><b>¿Dónde se decide qué herramienta usar?</b> En el modelo. El cliente solo envía la lista de herramientas y ejecuta lo que el modelo pide en <code>tool_calls</code>; no hay <i>if</i> que revise la pregunta.</p>
 <p><b>¿Qué pasa si el modelo manda un argumento inválido?</b> Si el tipo es incorrecto, el SDK de MCP lo rechaza por el esquema <code>zod</code>. Si el valor viola una regla (clave mal formada, días fuera de rango), <code>Biblioteca</code> lanza un error, <code>run()</code> lo devuelve con <code>isError</code> y el modelo lo explica.</p>
 <p><b>¿Por qué el servidor es «sin estado»?</b> Cada petición HTTP es independiente; el estado vive en el archivo JSON. Es más simple y permite varios clientes a la vez.</p>
-<p><b>¿Cómo se cambia el modelo o la dirección del servidor?</b> En <code>config.json</code>, con variables de entorno o con argumentos, por ejemplo <code>npm run chat -- --model=qwen2.5:7b --mcp-url=http://192.168.1.20:5000/mcp</code>.</p>
+<p><b>¿Cómo se cambia el modelo o la dirección del servidor?</b> En el archivo <code>.env</code>, con variables de entorno o con argumentos, por ejemplo <code>npm run chat -- --model=qwen2.5:7b --mcp-url=http://192.168.1.20:5000/mcp</code>.</p>
+<p><b>¿Se expone algún dato sensible en el repositorio?</b> No. El proyecto no usa contraseñas ni llaves de API; la configuración local vive en <code>.env</code>, que está en <code>.gitignore</code>, y en el repositorio solo está la plantilla <code>.env.example</code>. Si en el futuro se agregara una llave (por ejemplo, para autenticar el servidor MCP), iría en <code>.env</code>.</p>
 <p><b>¿Qué equivale a ListToolsAsync y CallToolAsync?</b> <code>mcp.listTools()</code> y <code>mcp.callTool()</code> del SDK de TypeScript.</p>
 <p><b>¿Por qué un modelo local y no uno en la nube?</b> Lo pide la práctica, y además los datos no salen de la computadora y no hay costo por uso. Ollama expone una API HTTP compatible con herramientas (<code>/api/chat</code> con <code>tools</code>).</p>
 <p><b>¿Qué pasa si el modelo se queda pidiendo herramientas sin parar?</b> <code>procesar()</code> corta a las ocho rondas y muestra «Se alcanzó el límite de rondas de herramientas».</p>

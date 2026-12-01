@@ -1,6 +1,6 @@
-# Prepara las carpetas de entrega fuera del repositorio:
-#   C:\Users\Jorge\Documents\TEC\LLM\Entrega-Practica-MCP\        (lo que se sube)
-#   C:\Users\Jorge\Documents\TEC\LLM\Explicacion-del-codigo\     (PDF que explica el código)
+# Prepara las carpetas de entrega junto a la carpeta del repositorio (en la carpeta padre):
+#   ..\Entrega-Practica-MCP\      (lo que se sube)
+#   ..\Explicacion-del-codigo\    (PDF que explica el código)
 $root = Split-Path $PSScriptRoot -Parent
 $base = Split-Path $root -Parent
 $ent = Join-Path $base "Entrega-Practica-MCP"
@@ -37,7 +37,7 @@ URL=https://github.com/Kachiturro/LLM-y-MCP
 
 # 3. Código fuente (sin node_modules ni archivos generados)
 $src = New-Item -ItemType Directory "$ent\3-Codigo-fuente"
-foreach ($f in "package.json", "package-lock.json", "tsconfig.json", "config.example.json", "README.md", ".gitignore") { Copy-Item "$root\$f" $src }
+foreach ($f in "package.json", "package-lock.json", "tsconfig.json", ".env.example", "config.example.json", "README.md", ".gitignore") { Copy-Item "$root\$f" $src }
 Copy-Item "$root\src" $src -Recurse
 New-Item -ItemType Directory "$src\data" | Out-Null
 git -C $root show HEAD:data/biblioteca.json | Set-Content "$src\data\biblioteca.json" -Encoding utf8
@@ -52,9 +52,9 @@ Repositorio: https://github.com/Kachiturro/LLM-y-MCP
 
 1-Reporte-Practica-MCP-LLM.pdf / .odt   Reporte con instrucciones y evidencias
 2-Evidencias\                           Capturas de pantalla, transcripción y link al repositorio
-3-Codigo-fuente\ y 3-Codigo-fuente.zip  Código, config.example.json, datos iniciales y README
+3-Codigo-fuente\ y 3-Codigo-fuente.zip  Código, .env.example, datos iniciales y README
 
-Para ejecutar: npm install, ollama pull qwen3.5:9b, copy config.example.json config.json,
+Para ejecutar: npm install, ollama pull qwen3.5:9b, copy .env.example .env,
 luego 'npm run server' en una terminal y 'npm run chat' en otra.
 "@ | Set-Content "$ent\LEEME.txt" -Encoding utf8
 

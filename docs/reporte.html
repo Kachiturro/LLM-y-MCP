@@ -97,7 +97,7 @@
 <tr><td>Servidor MCP</td><td><code>src/server/index.ts</code></td><td>Registra las cinco herramientas y las publica por HTTP (Express y transporte <i>Streamable HTTP</i>) en <code>/mcp</code>; ofrece <code>/health</code> para verificación.</td></tr>
 <tr><td>Lógica de negocio</td><td><code>src/server/biblioteca.ts</code></td><td>Búsquedas, préstamos, devoluciones, validaciones y persistencia en JSON.</td></tr>
 <tr><td>Cliente de chat</td><td><code>src/client/index.ts</code></td><td>Conexión MCP, descubrimiento de herramientas, conversación con Ollama y ciclo de llamadas.</td></tr>
-<tr><td>Configuración</td><td><code>src/config.ts</code>, <code>config.example.json</code></td><td>Lee archivo, variables de entorno y argumentos de línea de comandos.</td></tr>
+<tr><td>Configuración</td><td><code>src/config.ts</code>, <code>.env.example</code></td><td>Lee el archivo <code>.env</code>, las variables de entorno y los argumentos de línea de comandos.</td></tr>
 <tr><td>Datos</td><td><code>data/biblioteca.json</code></td><td>Catálogo inicial y préstamos.</td></tr>
 </table>
 <p class="cap"><b>Tabla 3.</b> Componentes de la solución.</p>
@@ -114,7 +114,17 @@
 <p class="sangria">El código no contiene reglas <i>if/else</i> que reconozcan preguntas: la decisión de qué herramienta usar y con qué argumentos proviene del modelo local. El mensaje de sistema solo describe el rol del asistente y le indica no inventar claves, folios ni disponibilidad.</p>
 
 <h1>4 Configuración</h1>
-<p class="sangria">Ningún dato de red ni el nombre del modelo quedan fijos exclusivamente en el código. La prioridad es: argumentos de línea de comandos, variables de entorno, archivo <code>config.json</code> y, al final, valores por omisión. El archivo de ejemplo, sin secretos, es <code>config.example.json</code>:</p>
+<p class="sangria">Ningún dato de red ni el nombre del modelo quedan fijos exclusivamente en el código. Toda la configuración se coloca en un archivo <code>.env</code>, incluido en <code>.gitignore</code> para que nunca se suba al repositorio; en el repositorio solo se publica la plantilla <code>.env.example</code>, sin secretos. La prioridad es: argumentos de línea de comandos, variables de entorno del sistema, archivo <code>.env</code>, archivo <code>config.json</code> opcional y, al final, valores por omisión. Contenido de <code>.env.example</code>:</p>
+<pre>MCP_HOST=localhost
+MCP_PORT=5000
+MCP_PATH=/mcp
+MCP_URL=http://localhost:5000/mcp
+LLM_BASE_URL=http://localhost:11434
+LLM_CHAT_PATH=/api/chat
+LLM_MODEL=qwen3.5:9b
+CHAT_VERBOSE=true
+DATA_FILE=data/biblioteca.json</pre>
+<p class="sangria">Como alternativa equivalente se incluye <code>config.example.json</code>, con la misma estructura del ejemplo del documento de la práctica:</p>
 <pre>{
   "server": { "host": "localhost", "port": 5000, "path": "/mcp" },
   "mcp": { "url": "http://localhost:5000/mcp" },
@@ -128,12 +138,12 @@
   "dataFile": "data/biblioteca.json"
 }</pre>
 <table border="1" cellspacing="0" cellpadding="4" width="100%">
-<tr><th bgcolor="#D9D9D9">Dato</th><th bgcolor="#D9D9D9">config.json</th><th bgcolor="#D9D9D9">Variable de entorno</th><th bgcolor="#D9D9D9">Argumento</th></tr>
-<tr><td>Host, puerto y ruta del servidor</td><td>server.host, port, path</td><td>MCP_HOST, MCP_PORT, MCP_PATH</td><td>--host= --port= --path=</td></tr>
-<tr><td>URL del servidor MCP (cliente)</td><td>mcp.url</td><td>MCP_URL</td><td>--mcp-url=</td></tr>
-<tr><td>URL y ruta del LLM</td><td>llm.baseUrl, chatPath</td><td>LLM_BASE_URL, LLM_CHAT_PATH</td><td>--llm-url= --llm-path=</td></tr>
-<tr><td>Modelo</td><td>llm.model</td><td>LLM_MODEL</td><td>--model=</td></tr>
-<tr><td>Modo detallado</td><td>client.verbose</td><td>CHAT_VERBOSE</td><td>--verbose=</td></tr>
+<tr><th bgcolor="#D9D9D9">Dato</th><th bgcolor="#D9D9D9">Variable (.env)</th><th bgcolor="#D9D9D9">Argumento</th><th bgcolor="#D9D9D9">config.json</th></tr>
+<tr><td>Host, puerto y ruta del servidor</td><td>MCP_HOST, MCP_PORT, MCP_PATH</td><td>--host= --port= --path=</td><td>server.host, port, path</td></tr>
+<tr><td>URL del servidor MCP (cliente)</td><td>MCP_URL</td><td>--mcp-url=</td><td>mcp.url</td></tr>
+<tr><td>URL y ruta del LLM</td><td>LLM_BASE_URL, LLM_CHAT_PATH</td><td>--llm-url= --llm-path=</td><td>llm.baseUrl, chatPath</td></tr>
+<tr><td>Modelo</td><td>LLM_MODEL</td><td>--model=</td><td>llm.model</td></tr>
+<tr><td>Modo detallado</td><td>CHAT_VERBOSE</td><td>--verbose=</td><td>client.verbose</td></tr>
 </table>
 <p class="cap"><b>Tabla 4.</b> Parámetros de configuración y formas de modificarlos.</p>
 <p class="fuente">Elaboración propia.</p>
@@ -145,7 +155,7 @@
 cd LLM-y-MCP
 npm install
 ollama pull qwen3.5:9b
-copy config.example.json config.json</pre>
+copy .env.example .env</pre>
 <p class="sangria">En una terminal se inicia el servidor MCP con <code>npm run server</code>; su estado puede comprobarse en <code>http://localhost:5000/health</code>. En otra terminal se inicia el chat con <code>npm run chat</code>. Dentro del chat se pueden hacer varias consultas seguidas; <code>/nuevo</code> reinicia la conversación y <code>/salir</code> termina. Para exponer el servidor a otros equipos de la red se usa <code>npm run server -- --host=0.0.0.0</code>, y para devolver los datos a su estado inicial, <code>git checkout data/biblioteca.json</code>.</p>
 
 <h1>6 Elección del modelo local</h1>

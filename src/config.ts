@@ -1,7 +1,8 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-/** Configuración del proyecto: config.json < variables de entorno < argumentos CLI (--clave=valor). */
+/** Configuración del proyecto. Prioridad: argumentos CLI (--clave=valor) > variables de entorno
+ *  (incluido el archivo .env) > config.json opcional > valores por omisión. */
 export interface AppConfig {
   server: { host: string; port: number; path: string };
   mcp: { url: string };
@@ -29,6 +30,9 @@ function cliArgs(): Record<string, string> {
 
 export function loadConfig(): AppConfig {
   const args = cliArgs();
+  // Carga .env (o el archivo indicado con --env=) en process.env. Las variables ya definidas en el sistema no se sobrescriben.
+  const envFile = resolve(args.env ?? ".env");
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
   const file = resolve(args.config ?? process.env.CONFIG_FILE ?? "config.json");
   const fromFile = existsSync(file) ? JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")) : {};
   const c: AppConfig = {

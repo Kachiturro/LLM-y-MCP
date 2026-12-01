@@ -26,11 +26,12 @@ El catálogo (`data/biblioteca.json`) incluye la saga *Canción de hielo y fuego
 ## Estructura
 
 ```
-src/config.ts              Carga de configuración (archivo + variables de entorno + argumentos)
+src/config.ts              Carga de configuración (.env + variables de entorno + argumentos)
 src/server/index.ts        Servidor MCP HTTP (Express + Streamable HTTP) y registro de herramientas
 src/server/biblioteca.ts   Lógica y validaciones de la biblioteca
 src/client/index.ts        Chat: descubre herramientas, llama a Ollama y ejecuta llamadas MCP
-config.example.json        Configuración de ejemplo (sin secretos)
+.env.example               Plantilla de configuración (se copia a .env, que no se sube)
+config.example.json        Alternativa opcional en JSON (se copia a config.json, que no se sube)
 data/biblioteca.json       Catálogo y préstamos iniciales
 evidencias/                Capturas de pantalla y transcripción de la demostración
 docs/                      Reporte (ODT/PDF) y explicación del código
@@ -39,7 +40,7 @@ scripts/                   Lanzadores, captura de evidencias, comparativa de mod
 
 ## Requisitos
 
-- Node.js 20+ (probado con v24)
+- Node.js 20.12+ (probado con v24; se usa `process.loadEnvFile` para leer `.env`)
 - [Ollama](https://ollama.com) en ejecución
 
 ## Instalación
@@ -47,25 +48,28 @@ scripts/                   Lanzadores, captura de evidencias, comparativa de mod
 ```bash
 npm install
 ollama pull qwen3.5:9b
-copy config.example.json config.json   # (Linux/Mac: cp)
+copy .env.example .env   # (Linux/Mac: cp)
 ```
 
 ## Configuración
 
-Prioridad: **argumentos CLI > variables de entorno > config.json > valores por defecto**.
+Toda la configuración vive en **`.env`**, que está en `.gitignore` y nunca se sube al repositorio. En el repositorio solo está la plantilla `.env.example`. El proyecto no usa contraseñas ni llaves de API (Ollama y el servidor MCP corren localmente), pero si en el futuro se agrega alguna, debe ir en `.env`.
 
-| Dato | config.json | Variable de entorno | Argumento |
+Prioridad: **argumentos CLI > variables de entorno del sistema > `.env` > `config.json` (opcional) > valores por defecto**.
+
+| Dato | Variable (`.env`) | Argumento | config.json |
 |---|---|---|---|
-| Host del servidor | `server.host` | `MCP_HOST` | `--host=` |
-| Puerto del servidor | `server.port` | `MCP_PORT` | `--port=` |
-| Ruta del servidor | `server.path` | `MCP_PATH` | `--path=` |
-| URL MCP (cliente) | `mcp.url` | `MCP_URL` | `--mcp-url=` |
-| URL base del LLM | `llm.baseUrl` | `LLM_BASE_URL` | `--llm-url=` |
-| Ruta del chat | `llm.chatPath` | `LLM_CHAT_PATH` | `--llm-path=` |
-| Modelo | `llm.model` | `LLM_MODEL` | `--model=` |
-| Archivo de datos | `dataFile` | `DATA_FILE` | `--data=` |
-| Modo detallado (JSON del LLM) | `client.verbose` | `CHAT_VERBOSE` | `--verbose=` |
-| Archivo de config | | `CONFIG_FILE` | `--config=` |
+| Host del servidor | `MCP_HOST` | `--host=` | `server.host` |
+| Puerto del servidor | `MCP_PORT` | `--port=` | `server.port` |
+| Ruta del servidor | `MCP_PATH` | `--path=` | `server.path` |
+| URL MCP (cliente) | `MCP_URL` | `--mcp-url=` | `mcp.url` |
+| URL base del LLM | `LLM_BASE_URL` | `--llm-url=` | `llm.baseUrl` |
+| Ruta del chat | `LLM_CHAT_PATH` | `--llm-path=` | `llm.chatPath` |
+| Modelo | `LLM_MODEL` | `--model=` | `llm.model` |
+| Archivo de datos | `DATA_FILE` | `--data=` | `dataFile` |
+| Modo detallado (JSON del LLM) | `CHAT_VERBOSE` | `--verbose=` | `client.verbose` |
+| Archivo .env alterno | | `--env=` | |
+| Archivo JSON alterno | `CONFIG_FILE` | `--config=` | |
 
 Con `npm run`, los argumentos van después de `--` (por ejemplo `npm run chat -- --model=qwen2.5:7b`).
 Para exponer el servidor en la red: `npm run server -- --host=0.0.0.0`.

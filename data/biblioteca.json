@@ -1,0 +1,28 @@
+{
+  "libros": [
+    { "clave": "HYF-001", "titulo": "Juego de tronos", "autor": "George R. R. Martin", "categoria": "fantasia", "saga": "Canción de hielo y fuego", "anio": 1996, "ejemplares": 3, "disponibles": 3 },
+    { "clave": "HYF-002", "titulo": "Choque de reyes", "autor": "George R. R. Martin", "categoria": "fantasia", "saga": "Canción de hielo y fuego", "anio": 1998, "ejemplares": 2, "disponibles": 2 },
+    { "clave": "HYF-003", "titulo": "Tormenta de espadas", "autor": "George R. R. Martin", "categoria": "fantasia", "saga": "Canción de hielo y fuego", "anio": 2000, "ejemplares": 2, "disponibles": 2 },
+    { "clave": "HYF-004", "titulo": "Festín de cuervos", "autor": "George R. R. Martin", "categoria": "fantasia", "saga": "Canción de hielo y fuego", "anio": 2005, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "HYF-005", "titulo": "Danza de dragones", "autor": "George R. R. Martin", "categoria": "fantasia", "saga": "Canción de hielo y fuego", "anio": 2011, "ejemplares": 1, "disponibles": 0 },
+    { "clave": "SKG-001", "titulo": "It (Eso)", "autor": "Stephen King", "categoria": "terror", "anio": 1986, "ejemplares": 2, "disponibles": 2 },
+    { "clave": "SKG-002", "titulo": "El resplandor", "autor": "Stephen King", "categoria": "terror", "anio": 1977, "ejemplares": 2, "disponibles": 2 },
+    { "clave": "SKG-003", "titulo": "Cementerio de animales", "autor": "Stephen King", "categoria": "terror", "anio": 1983, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "SKG-004", "titulo": "La torre oscura I: El pistolero", "autor": "Stephen King", "categoria": "fantasia", "saga": "La torre oscura", "anio": 1982, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "LOV-001", "titulo": "La llamada de Cthulhu", "autor": "H. P. Lovecraft", "categoria": "terror", "saga": "Mitos de Cthulhu", "anio": 1928, "ejemplares": 2, "disponibles": 2 },
+    { "clave": "LOV-002", "titulo": "En las montañas de la locura", "autor": "H. P. Lovecraft", "categoria": "terror", "saga": "Mitos de Cthulhu", "anio": 1936, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "LOV-003", "titulo": "La sombra sobre Innsmouth", "autor": "H. P. Lovecraft", "categoria": "terror", "saga": "Mitos de Cthulhu", "anio": 1936, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "POE-001", "titulo": "Narraciones extraordinarias", "autor": "Edgar Allan Poe", "categoria": "terror", "anio": 1845, "ejemplares": 2, "disponibles": 2 },
+    { "clave": "POE-002", "titulo": "El cuervo y otros poemas", "autor": "Edgar Allan Poe", "categoria": "poesia", "anio": 1845, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "POE-003", "titulo": "La narración de Arthur Gordon Pym", "autor": "Edgar Allan Poe", "categoria": "aventura", "anio": 1838, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "FIL-001", "titulo": "La República", "autor": "Platón", "categoria": "filosofia", "anio": -375, "ejemplares": 2, "disponibles": 2 },
+    { "clave": "FIL-002", "titulo": "Ética a Nicómaco", "autor": "Aristóteles", "categoria": "filosofia", "anio": -349, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "FIL-003", "titulo": "Meditaciones", "autor": "Marco Aurelio", "categoria": "filosofia", "anio": 180, "ejemplares": 2, "disponibles": 2 },
+    { "clave": "FIL-004", "titulo": "Discurso del método", "autor": "René Descartes", "categoria": "filosofia", "anio": 1637, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "FIL-005", "titulo": "Así habló Zaratustra", "autor": "Friedrich Nietzsche", "categoria": "filosofia", "anio": 1883, "ejemplares": 1, "disponibles": 1 },
+    { "clave": "FIL-006", "titulo": "Crítica de la razón pura", "autor": "Immanuel Kant", "categoria": "filosofia", "anio": 1781, "ejemplares": 1, "disponibles": 1 }
+  ],
+  "prestamos": [
+    { "folio": "PR-0001", "clave": "HYF-005", "usuario": "Ana López", "fechaPrestamo": "2026-11-20", "fechaLimite": "2026-12-04", "devuelto": false }
+  ]
+}

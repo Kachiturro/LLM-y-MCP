@@ -13,7 +13,7 @@ const chatUrl = config.llm.baseUrl.replace(/\/$/, "") + config.llm.chatPath;
 const colors = { gray: "\x1b[90m", cyan: "\x1b[36m", yellow: "\x1b[33m", green: "\x1b[32m", red: "\x1b[31m", reset: "\x1b[0m" };
 const c = process.env.NO_COLOR ? Object.fromEntries(Object.keys(colors).map(k => [k, ""])) as typeof colors : colors;
 
-console.log(`${c.cyan}=== Asistente de inventario (MCP + LLM local) ===${c.reset}`);
+console.log(`${c.cyan}=== Asistente de biblioteca (MCP + LLM local) ===${c.reset}`);
 console.log("Configuración efectiva");
 console.log(`  Modelo local : ${config.llm.model}`);
 console.log(`  API del LLM  : ${chatUrl} (${config.llm.provider})`);
@@ -28,7 +28,7 @@ const dump = (titulo: string, obj: unknown) => {
 
 // 1. Conectar al servidor MCP y descubrir herramientas (equivalente a ListToolsAsync).
 console.log("Conectando al servidor MCP...");
-const mcp = new Client({ name: "chat-inventario", version: "1.0.0" });
+const mcp = new Client({ name: "chat-biblioteca", version: "1.0.0" });
 try {
   await mcp.connect(new StreamableHTTPClientTransport(new URL(config.mcp.url)));
 } catch (e) {
@@ -48,10 +48,11 @@ const ollamaTools = tools.map(t => ({
 const systemPrompt: Message = {
   role: "system",
   content:
-    "Eres un asistente del inventario de un laboratorio. Responde en español. " +
-    "Usa las herramientas disponibles para consultar o modificar el inventario; nunca inventes existencias ni claves. " +
-    "Si no conoces la clave de un producto, usa listar_productos primero. " +
-    "Si el usuario pide apartar y da su nombre, verifica la existencia y realiza el apartado sin pedir confirmación. " +
+    "Eres el asistente de préstamos de una biblioteca. Responde en español. " +
+    `La fecha de hoy es ${new Date().toISOString().slice(0, 10)}. ` +
+    "Usa las herramientas disponibles para buscar libros, consultar disponibilidad, prestar, devolver y listar préstamos; nunca inventes claves, folios ni disponibilidad. " +
+    "Si no conoces la clave de un libro, usa buscar_libros primero. " +
+    "Si el usuario pide un préstamo y da su nombre, verifica la disponibilidad y registra el préstamo sin pedir confirmación. " +
     "Si una herramienta devuelve un error, explícalo al usuario de forma clara.",
 };
 let messages: Message[] = [systemPrompt];

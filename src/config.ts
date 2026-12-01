@@ -15,7 +15,7 @@ const defaults: AppConfig = {
   mcp: { url: "http://localhost:5000/mcp" },
   llm: { provider: "ollama", baseUrl: "http://localhost:11434", chatPath: "/api/chat", model: "qwen3.5:9b" },
   client: { verbose: true },
-  dataFile: "data/inventario.json",
+  dataFile: "data/biblioteca.json",
 };
 
 function cliArgs(): Record<string, string> {

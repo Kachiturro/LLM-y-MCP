@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Explicación del código</title>
+<style>
+  body { font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.4; }
+  h1 { font-size: 14pt; font-weight: bold; margin-top: 12pt; }
+  h2 { font-size: 12pt; font-weight: bold; margin-top: 10pt; }
+  p { text-align: justify; margin-top: 0pt; margin-bottom: 6pt; }
+  p.c { text-align: center; margin: 0; }
+  td, th { font-size: 9.5pt; vertical-align: top; }
+  pre { font-family: Consolas, monospace; font-size: 7.5pt; line-height: 1.1; }
+</style>
+</head>
+<body>
+
+<p class="c"><br><br><font size="4"><b>TECNOLÓGICO NACIONAL DE MÉXICO</b></font></p>
+<p class="c"><font size="4"><b>Instituto Tecnológico de Culiacán</b></font></p>
+<p class="c">Departamento de Sistemas y Computación</p>
+<p class="c"><img src="assets/logo-itc.png" width="96" height="96"></p>
+<p class="c"><br><b>INGENIERÍA WEB</b></p>
+<p class="c">Práctica: asistente con MCP y un LLM local</p>
+<p class="c"><br><font size="5"><b>Explicación del código</b></font></p>
+<p class="c"><b>Asistente de préstamos de biblioteca con MCP y un LLM local</b></p>
+<p class="c"><br>Jorge Luis Rodriguez Campos</p>
+<p class="c">Número de control 22170794</p>
+<p class="c">Ingeniería en Sistemas Computacionales</p>
+<p class="c"><br>Profesor</p>
+<p class="c">Jorge Guillermo Moya Plazuelos</p>
+<p class="c"><br>Repositorio</p>
+<p class="c"><a href="https://github.com/Kachiturro/LLM-y-MCP">https://github.com/Kachiturro/LLM-y-MCP</a></p>
+<p class="c"><br>Culiacán, Sinaloa, México</p>
+<p class="c">Diciembre de 2026</p>
+
+<h1 style="page-break-before: always">1 Visión general</h1>
+<p>El proyecto tiene dos programas que se ejecutan en terminales separadas y se comunican por HTTP, más un tercer participante, Ollama, que ejecuta el modelo de lenguaje:</p>
+<ul>
+<li><p><b>Servidor MCP</b> (<code>npm run server</code>): publica las herramientas de la biblioteca en <code>http://localhost:5000/mcp</code>. No sabe nada del modelo de lenguaje; solo recibe peticiones MCP y responde.</p></li>
+<li><p><b>Cliente de chat</b> (<code>npm run chat</code>): conversa con el usuario. Es el «pegamento»: pide las herramientas al servidor MCP, se las describe al modelo, y cuando el modelo quiere usar una, el cliente hace la llamada real al servidor.</p></li>
+<li><p><b>Ollama</b> (<code>http://localhost:11434</code>): ejecuta el modelo <code>qwen3.5:9b</code>. Recibe la conversación y la lista de herramientas, y responde con texto o con una petición de herramienta (<code>tool_calls</code>).</p></li>
+</ul>
+<p>El recorrido de una pregunta como «Préstame La llamada de Cthulhu, soy Jorge Rodriguez» es:</p>
+<pre>
+ Usuario            Cliente (chat)                 Ollama (LLM)               Servidor MCP
+    |  pregunta  -&gt;     |                              |                           |
+    |                   |-- conversación + tools ----&gt; |                           |
+    |                   |&lt;-- tool_calls: buscar_libros |                           |
+    |                   |-- tools/call buscar_libros -----------------------------&gt;|
+    |                   |&lt;-- {"libros":[{"clave":"LOV-001",...}]} ----------------|
+    |                   |-- historial + mensaje tool -&gt;|                           |
+    |                   |&lt;-- tool_calls: prestar_libro |                           |
+    |                   |-- tools/call prestar_libro -----------------------------&gt;|
+    |                   |&lt;-- {"ok":true,"prestamo":{"folio":"PR-0002",...}} -------|
+    |                   |-- historial + mensaje tool -&gt;|                           |
+    |                   |&lt;-- respuesta final (texto)   |                           |
+    |  &lt;- respuesta     |                              |                           |
+</pre>
+
+<h2>1.1 Archivos del proyecto</h2>
+<table border="1" cellspacing="0" cellpadding="3" width="100%">
+<tr><th bgcolor="#D9D9D9" width="32%">Archivo</th><th bgcolor="#D9D9D9">Qué hace</th></tr>
+<tr><td><code>package.json</code></td><td>Dependencias y comandos <code>npm run server</code>, <code>npm run chat</code>, <code>npm run build</code> y <code>npm run typecheck</code>.</td></tr>
+<tr><td><code>tsconfig.json</code></td><td>Opciones del compilador de TypeScript (módulos ES, modo estricto).</td></tr>
+<tr><td><code>config.example.json</code></td><td>Configuración de ejemplo; se copia a <code>config.json</code>.</td></tr>
+<tr><td><code>src/config.ts</code></td><td>Lee y combina la configuración del archivo, las variables de entorno y los argumentos.</td></tr>
+<tr><td><code>src/server/biblioteca.ts</code></td><td>Reglas de negocio de la biblioteca: buscar, consultar, prestar, devolver y listar.</td></tr>
+<tr><td><code>src/server/index.ts</code></td><td>Servidor MCP: registra las herramientas y las publica por HTTP con Express.</td></tr>
+<tr><td><code>src/client/index.ts</code></td><td>Chat: conexión MCP, conversación con Ollama y ciclo de llamadas a herramientas.</td></tr>
+<tr><td><code>data/biblioteca.json</code></td><td>Base de datos en JSON: 21 libros y los préstamos.</td></tr>
+<tr><td><code>scripts/</code></td><td>Utilerías: lanzar el servidor, tomar capturas, comparar modelos y generar estos documentos. No forman parte del flujo MCP.</td></tr>
+</table>
+
+<h2>1.2 Tecnologías</h2>
+<table border="1" cellspacing="0" cellpadding="3" width="100%">
+<tr><th bgcolor="#D9D9D9" width="32%">Paquete</th><th bgcolor="#D9D9D9">Uso</th></tr>
+<tr><td><code>@modelcontextprotocol/sdk</code> 1.32</td><td>SDK oficial de MCP. En el servidor: <code>McpServer</code> y <code>StreamableHTTPServerTransport</code>. En el cliente: <code>Client</code> y <code>StreamableHTTPClientTransport</code>.</td></tr>
+<tr><td><code>express</code> 5</td><td>Servidor web que recibe las peticiones HTTP en <code>/mcp</code> y <code>/health</code>.</td></tr>
+<tr><td><code>zod</code> 4</td><td>Define el esquema de parámetros de cada herramienta; el SDK lo convierte a JSON Schema y valida los tipos.</td></tr>
+<tr><td><code>tsx</code></td><td>Ejecuta TypeScript directamente sin compilar a mano.</td></tr>
+<tr><td><code>typescript</code></td><td>Verificación de tipos (<code>npm run typecheck</code>).</td></tr>
+</table>
+
+<h1>2 Configuración: src/config.ts</h1>
+<p>Este módulo exporta <code>loadConfig()</code>, que usan tanto el servidor como el cliente. Construye un objeto <code>AppConfig</code> en cuatro capas, de menor a mayor prioridad:</p>
+<ol>
+<li><p><b>Valores por omisión</b> (constante <code>defaults</code>): servidor en <code>localhost:5000/mcp</code>, Ollama en <code>localhost:11434</code>, modelo <code>qwen3.5:9b</code>.</p></li>
+<li><p><b>Archivo JSON</b>: <code>config.json</code>, u otro indicado con <code>--config=</code> o <code>CONFIG_FILE</code>. Se mezcla sección por sección con el operador <i>spread</i> (<code>{ ...defaults.server, ...fromFile.server }</code>), así que el archivo puede traer solo algunos campos. Se elimina el BOM inicial por si el archivo se guardó con Notepad.</p></li>
+<li><p><b>Variables de entorno</b>: <code>MCP_HOST</code>, <code>MCP_PORT</code>, <code>MCP_URL</code>, <code>LLM_MODEL</code>, etc.</p></li>
+<li><p><b>Argumentos de línea de comandos</b>: la función <code>cliArgs()</code> recorre <code>process.argv</code> y toma los que tienen forma <code>--clave=valor</code>.</p></li>
+</ol>
+<p>Cada campo se resuelve con el operador <code>??</code> (<i>nullish coalescing</i>): <code>args["model"] ?? env.LLM_MODEL ?? c.llm.model</code> toma el primer valor definido. El campo <code>verbose</code> se convierte a booleano: cualquier valor distinto de <code>false</code>, <code>0</code> o <code>no</code> lo activa.</p>
+<pre>[[CODIGO:src/config.ts]]</pre>
+
+<h1>3 Lógica de negocio: src/server/biblioteca.ts</h1>
+<p>Contiene la clase <code>Biblioteca</code>, independiente de MCP: se podría usar igual desde una API REST o una página web. Así el servidor MCP solo «traduce» entre el protocolo y estas funciones.</p>
+<h2>3.1 Tipos y constantes</h2>
+<ul>
+<li><p><code>Libro</code>: clave, título, autor, categoría, saga opcional, año, <code>ejemplares</code> (total) y <code>disponibles</code> (en el estante).</p></li>
+<li><p><code>Prestamo</code>: folio, clave del libro, usuario, fecha de préstamo, fecha límite, si ya se devolvió y la fecha de devolución.</p></li>
+<li><p>Reglas: máximo 3 préstamos activos por usuario (<code>MAX_PRESTAMOS_POR_USUARIO</code>), de 1 a 21 días con 14 por omisión, y cinco categorías válidas.</p></li>
+<li><p><code>VACIAS</code>: palabras que se ignoran al buscar («del», «los», «libro»…).</p></li>
+</ul>
+<h2>3.2 Funciones auxiliares</h2>
+<ul>
+<li><p><code>hoy()</code>: fecha actual; si existe la variable <code>HOY</code> la usa, para que una demostración dé siempre las mismas fechas.</p></li>
+<li><p><code>iso(d)</code>: convierte una fecha a texto <code>AAAA-MM-DD</code>.</p></li>
+<li><p><code>norm(s)</code>: pasa a minúsculas y quita acentos con <code>normalize("NFD")</code> y una expresión regular, para que «filosofía» y «filosofia» coincidan.</p></li>
+<li><p><code>load()</code> y <code>save()</code>: leen y escriben <code>data/biblioteca.json</code> en cada operación. Es simple y suficiente para la práctica; en producción se usaría una base de datos.</p></li>
+<li><p><code>clave()</code> y <code>usuario()</code>: validan y normalizan esos parámetros. La clave debe cumplir la expresión regular <code>^[A-Z]{3}-\d{3}$</code>.</p></li>
+</ul>
+<h2>3.3 Métodos públicos (uno por herramienta)</h2>
+<table border="1" cellspacing="0" cellpadding="3" width="100%">
+<tr><th bgcolor="#D9D9D9" width="22%">Método</th><th bgcolor="#D9D9D9">Funcionamiento</th></tr>
+<tr><td><code>buscar(texto, categoria)</code></td><td>Exige al menos un criterio y valida la categoría. Divide el texto en palabras de más de dos letras que no sean vacías, y un libro coincide si su título + autor + saga + clave contiene <b>todas</b> esas palabras. Así «El resplandor de Stephen King» encuentra SKG-002. Agrega el campo <code>disponible</code> a cada libro.</td></tr>
+<tr><td><code>consultar(clave)</code></td><td>Valida la clave, busca el libro y cuenta sus préstamos activos. Si no hay ejemplares, agrega <code>proximaDevolucion</code> con la fecha límite más cercana.</td></tr>
+<tr><td><code>prestar(clave, usuario, dias)</code></td><td>Valida clave, usuario y días; verifica que el libro exista y tenga ejemplares, que el usuario no tenga ya ese libro y que no supere 3 préstamos activos. Calcula la fecha límite, genera el folio consecutivo (<code>PR-0002</code>…), descuenta un ejemplar y guarda.</td></tr>
+<tr><td><code>devolver(folio)</code></td><td>Valida el formato <code>PR-0000</code>, que el préstamo exista y que no esté devuelto. Lo marca como devuelto, repone el ejemplar y calcula los días de retraso respecto a la fecha límite.</td></tr>
+<tr><td><code>listarPrestamos(usuario, incluirDevueltos)</code></td><td>Filtra por usuario (coincidencia parcial sin acentos) y por estado. Agrega el título del libro y el campo <code>vencido</code> si la fecha límite ya pasó.</td></tr>
+</table>
+<p>Todas las validaciones lanzan <code>Error</code> con un mensaje en español; el servidor los convierte en resultados de error MCP (sección 4).</p>
+<pre>[[CODIGO:src/server/biblioteca.ts]]</pre>
+
+<h1>4 Servidor MCP: src/server/index.ts</h1>
+<h2>4.1 La función run()</h2>
+<p>Recibe una función, la ejecuta y empaqueta el resultado en el formato que exige MCP: <code>{ content: [{ type: "text", text: "..." }] }</code>, con el objeto convertido a JSON. Si la función lanza un error, en lugar de romper la petición devuelve <code>{ isError: true, content: [{ type: "text", text: '{"error":"..."}' }] }</code>. Así el modelo recibe el mensaje y puede explicarlo al usuario; esto es el «error controlado» que pide la práctica.</p>
+<h2>4.2 buildServer(): registro de herramientas</h2>
+<p>Crea un <code>McpServer</code> con nombre <code>biblioteca-prestamos</code> y registra cada herramienta con <code>server.registerTool(nombre, { description, inputSchema }, manejador)</code>:</p>
+<ul>
+<li><p><b>description</b>: texto que el modelo lee para decidir cuándo usar la herramienta. Por eso es descriptivo e incluye reglas («máximo 3 préstamos…»).</p></li>
+<li><p><b>inputSchema</b>: objeto de <code>zod</code> con un campo por parámetro (<code>z.string()</code>, <code>z.number()</code>, <code>.optional()</code>) y su <code>.describe()</code>. El SDK lo publica como JSON Schema en <code>tools/list</code> y rechaza llamadas con tipos incorrectos.</p></li>
+<li><p><b>manejador</b>: recibe los argumentos ya validados por tipo y llama al método de <code>Biblioteca</code> dentro de <code>run()</code>.</p></li>
+</ul>
+<h2>4.3 Publicación por HTTP</h2>
+<p>Se usa Express. La ruta <code>POST /mcp</code> (configurable) atiende el protocolo en modo <b>sin estado</b>: en cada petición se crea un servidor y un <code>StreamableHTTPServerTransport</code> con <code>sessionIdGenerator: undefined</code>, se conectan, el transporte procesa el mensaje JSON-RPC (<code>initialize</code>, <code>tools/list</code>, <code>tools/call</code>…) y escribe la respuesta. Al cerrarse la respuesta se liberan ambos. Cada petición se registra en consola (<code>[MCP] tools/call -&gt; prestar_libro</code>). <code>GET</code> y <code>DELETE</code> en <code>/mcp</code> responden 405 porque el modo sin estado no usa sesiones. <code>GET /health</code> devuelve un JSON para comprobar desde el navegador que el servidor está arriba. Al final, <code>app.listen(puerto, host)</code> abre el puerto configurado.</p>
+<pre>[[CODIGO:src/server/index.ts]]</pre>
+
+<h1>5 Cliente de chat: src/client/index.ts</h1>
+<h2>5.1 Arranque</h2>
+<ol>
+<li><p>Carga la configuración, calcula la URL completa del chat de Ollama (<code>baseUrl + chatPath</code>) e imprime la «Configuración efectiva». Los colores ANSI se desactivan si existe <code>NO_COLOR</code>.</p></li>
+<li><p>Crea un <code>Client</code> MCP y lo conecta con <code>StreamableHTTPClientTransport</code> a la URL del servidor. Si falla, muestra el error y termina.</p></li>
+<li><p>Llama a <code>mcp.listTools()</code> (equivalente a <code>ListToolsAsync</code>) e imprime cada herramienta.</p></li>
+<li><p>Convierte cada herramienta MCP al formato de Ollama: <code>{ type: "function", function: { name, description, parameters: inputSchema } }</code>. Como ambos usan JSON Schema, la conversión es directa.</p></li>
+<li><p>Define el mensaje de sistema: rol de asistente de biblioteca, fecha de hoy, no inventar datos, usar <code>buscar_libros</code> si no se conoce la clave y explicar los errores. No contiene reglas sobre preguntas concretas.</p></li>
+</ol>
+<h2>5.2 chat(ronda): una llamada al modelo</h2>
+<p>Envía <code>POST /api/chat</code> a Ollama con <code>{ model, stream: false, think: false, messages, tools, options: { temperature: 0 } }</code>. <code>temperature: 0</code> hace las respuestas más estables y <code>think: false</code> desactiva el razonamiento interno de qwen3.5, que a veces dejaba la respuesta vacía. En modo detallado imprime el cuerpo enviado (en la primera ronda) o el historial (en las siguientes) y la respuesta recibida, como el apéndice B del documento.</p>
+<h2>5.3 procesar(pregunta): el ciclo de herramientas</h2>
+<p>Es el corazón del cliente. Agrega la pregunta al historial y repite hasta ocho rondas:</p>
+<ol>
+<li><p>Llama a <code>chat()</code> y guarda la respuesta del modelo como mensaje <code>assistant</code>, incluidos sus <code>tool_calls</code>.</p></li>
+<li><p>Si <b>no</b> hay <code>tool_calls</code>, es la respuesta final: la imprime y termina. Si llegó vacía, la descarta y le pide al modelo que redacte la respuesta (respaldo para un comportamiento ocasional del modelo).</p></li>
+<li><p>Si hay <code>tool_calls</code>, por cada una imprime el nombre y los argumentos, ejecuta <code>mcp.callTool({ name, arguments })</code> (equivalente a <code>CallToolAsync</code>), junta el texto del resultado e imprime si fue error.</p></li>
+<li><p>Agrega el resultado al historial como mensaje <code>{ role: "tool", tool_name, content }</code> y vuelve al paso 1.</p></li>
+</ol>
+<h2>5.4 Bucle de conversación</h2>
+<p>Con <code>readline</code> lee líneas del usuario. <code>/salir</code> termina, <code>/nuevo</code> reinicia el historial dejando solo el mensaje de sistema, y cualquier otro texto se pasa a <code>procesar()</code>. Si la entrada viene de un archivo (por ejemplo <code>npm run chat &lt; preguntas.txt</code>), primero lee todas las líneas y las va mostrando; así se generaron las transcripciones y capturas de forma reproducible.</p>
+<pre>[[CODIGO:src/client/index.ts]]</pre>
+
+<h1>6 Datos: data/biblioteca.json</h1>
+<p>Tiene dos arreglos. <code>libros</code> incluye las cinco novelas de <i>Canción de hielo y fuego</i> (HYF-001 a HYF-005), cuatro de Stephen King (SKG), tres de Lovecraft (LOV), tres de Poe (POE) y seis de filosofía (FIL): Platón, Aristóteles, Marco Aurelio, Descartes, Nietzsche y Kant. <code>prestamos</code> empieza con PR-0001, un préstamo de <i>Danza de dragones</i> a Ana López, que deja ese libro sin ejemplares para probar el caso de error. Para volver al estado inicial: <code>git checkout data/biblioteca.json</code>.</p>
+
+<h1>7 Scripts auxiliares</h1>
+<table border="1" cellspacing="0" cellpadding="3" width="100%">
+<tr><th bgcolor="#D9D9D9" width="30%">Script</th><th bgcolor="#D9D9D9">Uso</th></tr>
+<tr><td><code>iniciar-servidor.cmd</code>, <code>iniciar-chat.cmd</code></td><td>Atajos de Windows para abrir el servidor o el chat desde la carpeta del proyecto.</td></tr>
+<tr><td><code>abrir-servidor.ps1</code></td><td>Abre el servidor en una ventana de consola nueva.</td></tr>
+<tr><td><code>demo-chat.cmd</code>, <code>capturar-demo.ps1</code>, <code>capturar-todo.ps1</code>, <code>captura.ps1</code></td><td>Ejecutan el chat con preguntas de un archivo en una terminal nueva y capturan la ventana (API <code>PrintWindow</code> de Windows) para generar las evidencias.</td></tr>
+<tr><td><code>bench.mjs</code></td><td>Corre la misma demo con varios modelos y mide el tiempo: <code>node scripts/bench.mjs qwen2.5:7b qwen3.5:9b</code>.</td></tr>
+<tr><td><code>html2odt.py</code>, <code>render_pages.py</code></td><td>Generan este documento y el reporte en ODT y PDF con LibreOffice.</td></tr>
+</table>
+
+<h1>8 Preguntas frecuentes para la exposición</h1>
+<p><b>¿Dónde se decide qué herramienta usar?</b> En el modelo. El cliente solo envía la lista de herramientas y ejecuta lo que el modelo pide en <code>tool_calls</code>; no hay <i>if</i> que revise la pregunta.</p>
+<p><b>¿Qué pasa si el modelo manda un argumento inválido?</b> Si el tipo es incorrecto, el SDK de MCP lo rechaza por el esquema <code>zod</code>. Si el valor viola una regla (clave mal formada, días fuera de rango), <code>Biblioteca</code> lanza un error, <code>run()</code> lo devuelve con <code>isError</code> y el modelo lo explica.</p>
+<p><b>¿Por qué el servidor es «sin estado»?</b> Cada petición HTTP es independiente; el estado vive en el archivo JSON. Es más simple y permite varios clientes a la vez.</p>
+<p><b>¿Cómo se cambia el modelo o la dirección del servidor?</b> En <code>config.json</code>, con variables de entorno o con argumentos, por ejemplo <code>npm run chat -- --model=qwen2.5:7b --mcp-url=http://192.168.1.20:5000/mcp</code>.</p>
+<p><b>¿Qué equivale a ListToolsAsync y CallToolAsync?</b> <code>mcp.listTools()</code> y <code>mcp.callTool()</code> del SDK de TypeScript.</p>
+
+</body>
+</html>

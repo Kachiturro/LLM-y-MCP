@@ -28,7 +28,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 export class Biblioteca {
   constructor(private file: string) {}
 
-  private load(): Db { return JSON.parse(readFileSync(this.file, "utf8")); }
+  private load(): Db { return JSON.parse(readFileSync(this.file, "utf8").replace(/^\uFEFF/, "")); }
   private save(db: Db) { writeFileSync(this.file, JSON.stringify(db, null, 2)); }
 
   /** Valida el formato de la clave (AAA-000) y la devuelve en mayúsculas. */

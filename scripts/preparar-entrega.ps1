@@ -40,7 +40,8 @@ $src = New-Item -ItemType Directory "$ent\3-Codigo-fuente"
 foreach ($f in "package.json", "package-lock.json", "tsconfig.json", ".env.example", "config.example.json", "README.md", ".gitignore") { Copy-Item "$root\$f" $src }
 Copy-Item "$root\src" $src -Recurse
 New-Item -ItemType Directory "$src\data" | Out-Null
-git -C $root show HEAD:data/biblioteca.json | Set-Content "$src\data\biblioteca.json" -Encoding utf8
+# Copia byte a byte desde git (sin BOM ni cambios de codificación)
+cmd /c "git -C `"$root`" show HEAD:data/biblioteca.json > `"$src\data\biblioteca.json`""
 $zip = "$ent\3-Codigo-fuente.zip"
 Compress-Archive -Path "$src\*" -DestinationPath $zip -Force
 

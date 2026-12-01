@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const input = readFileSync("evidencias/preguntas-demo.txt");
 for (const model of process.argv.slice(2)) {
-  execSync("git checkout -q data/inventario.json");
+  execSync("git checkout -q data/biblioteca.json");
   const t = Date.now();
   const r = spawnSync("npx.cmd", ["tsx", "src/client/index.ts", `--model=${model}`], {
     input, env: { ...process.env, NO_COLOR: "1" }, encoding: "utf8", shell: true, timeout: 600000,
@@ -12,4 +12,4 @@ for (const model of process.argv.slice(2)) {
   const out = (r.stdout + r.stderr).split("\n").filter(l => /\[MCP\] (El modelo solicita|Argumentos|Resultado)|Asistente:|Error/.test(l));
   console.log(`\n===== ${model} (${((Date.now() - t) / 1000).toFixed(1)} s) =====\n${out.join("\n")}`);
 }
-execSync("git checkout -q data/inventario.json");
+execSync("git checkout -q data/biblioteca.json");

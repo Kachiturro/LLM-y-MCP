@@ -1,34 +1,40 @@
-# Asistente de inventario de laboratorio con MCP + LLM local (Ollama)
+# Asistente de préstamos de biblioteca con MCP + LLM local (Ollama)
 
-Práctica de Ingeniería Web (ITC). Asistente de consola en **TypeScript/Node.js** donde un LLM local (Ollama) decide cuándo invocar herramientas propias expuestas por un **servidor MCP vía HTTP**.
+Práctica de **Ingeniería Web** (Instituto Tecnológico de Culiacán). Asistente de consola en **TypeScript/Node.js** donde un LLM local (Ollama) decide cuándo invocar herramientas propias expuestas por un **servidor MCP vía HTTP**.
+
+- Alumno: Jorge Luis Rodriguez Campos (22170794)
+- Profesor: Jorge Guillermo Moya Plazuelos
 
 ```
 usuario -> chat (cliente) -> LLM local (Ollama /api/chat) -> llamada MCP -> herramienta -> LLM local -> respuesta
 ```
 
-## Herramientas MCP (servidor `inventario-laboratorio`)
+## Herramientas MCP (servidor `biblioteca-prestamos`)
+
+El catálogo (`data/biblioteca.json`) incluye la saga *Canción de hielo y fuego*, obras de Stephen King, H. P. Lovecraft, Edgar Allan Poe y clásicos de filosofía.
 
 | Herramienta | Parámetros | Descripción |
 |---|---|---|
-| `listar_productos` | `categoria?` (computo, almacenamiento, electronica, medicion) | Lista productos con clave, nombre y existencia |
-| `consultar_existencia` | `clave` (formato `AAA-000`) | Unidades disponibles de un producto |
-| `apartar_producto` | `clave`, `cantidad` (entero 1..10), `solicitante` | Reserva unidades, descuenta existencia y genera folio |
-| `listar_apartados` | `solicitante?` | Consulta apartados registrados |
+| `buscar_libros` | `texto?`, `categoria?` | Busca por título, autor o saga y/o categoría (fantasia, terror, poesia, aventura, filosofia) |
+| `consultar_disponibilidad` | `clave` (formato `AAA-000`) | Ejemplares disponibles; si no hay, la devolución más próxima |
+| `prestar_libro` | `clave`, `usuario`, `dias?` (1 a 21, 14 por omisión) | Registra el préstamo con folio `PR-0000` y fecha límite |
+| `devolver_libro` | `folio` | Registra la devolución e indica días de retraso |
+| `listar_prestamos` | `usuario?`, `incluirDevueltos?` | Préstamos activos con fecha límite y si están vencidos |
 
-**Validaciones** (devuelven `isError: true` y `{"error": "..."}`): clave vacía o con formato inválido, producto inexistente, categoría inexistente, cantidad no entera, ≤ 0 o > 10, solicitante vacío, existencia insuficiente.
-
-Los datos se guardan en `data/inventario.json`.
+**Validaciones** (devuelven `isError: true` y `{"error": "..."}`): búsqueda sin criterios, categoría inválida, clave vacía o con formato inválido, libro inexistente, sin ejemplares disponibles, usuario vacío, días fuera de rango, más de 3 préstamos activos por usuario, préstamo duplicado del mismo libro, folio inválido, folio inexistente o ya devuelto.
 
 ## Estructura
 
 ```
 src/config.ts              Carga de configuración (archivo + variables de entorno + argumentos)
-src/server/index.ts        Servidor MCP HTTP (Express + Streamable HTTP)
-src/server/inventario.ts   Lógica y validaciones del inventario
+src/server/index.ts        Servidor MCP HTTP (Express + Streamable HTTP) y registro de herramientas
+src/server/biblioteca.ts   Lógica y validaciones de la biblioteca
 src/client/index.ts        Chat: descubre herramientas, llama a Ollama y ejecuta llamadas MCP
 config.example.json        Configuración de ejemplo (sin secretos)
-data/inventario.json       Datos iniciales
-evidencias/                Transcripciones de la demostración
+data/biblioteca.json       Catálogo y préstamos iniciales
+evidencias/                Capturas de pantalla y transcripción de la demostración
+docs/                      Reporte (ODT/PDF) y explicación del código
+scripts/                   Lanzadores, captura de evidencias, comparativa de modelos y generación de documentos
 ```
 
 ## Requisitos
@@ -58,14 +64,11 @@ Prioridad: **argumentos CLI > variables de entorno > config.json > valores por d
 | Ruta del chat | `llm.chatPath` | `LLM_CHAT_PATH` | `--llm-path=` |
 | Modelo | `llm.model` | `LLM_MODEL` | `--model=` |
 | Archivo de datos | `dataFile` | `DATA_FILE` | `--data=` |
+| Modo detallado (JSON del LLM) | `client.verbose` | `CHAT_VERBOSE` | `--verbose=` |
 | Archivo de config | | `CONFIG_FILE` | `--config=` |
-| Modo detallado (JSON del LLM) | `client.verbose` | `CHAT_VERBOSE` | `--verbose=false` |
 
-Ejemplo: `npm run chat -- --model=llama3.1:8b --mcp-url=http://192.168.1.20:5000/mcp`
-
-Para exponer el servidor en la red: `npm run server -- --host=0.0.0.0 --port=5000`.
-
-Verificar que el servidor está arriba: abrir `http://localhost:5000/health` en el navegador.
+Con `npm run`, los argumentos van después de `--` (por ejemplo `npm run chat -- --model=qwen2.5:7b`).
+Para exponer el servidor en la red: `npm run server -- --host=0.0.0.0`.
 
 ## Ejecución
 
@@ -73,16 +76,21 @@ Terminal 1 (servidor MCP):
 ```bash
 npm run server
 ```
+Comprobar en el navegador: `http://localhost:5000/health`.
+
 Terminal 2 (chat):
 ```bash
 npm run chat
 ```
 Comandos del chat: `/nuevo` reinicia la conversación, `/salir` termina. Se pueden hacer varias preguntas seguidas.
 
-Demo no interactiva (genera la transcripción):
-```bash
-npx tsx src/client/index.ts < evidencias/preguntas-demo.txt
-```
+Preguntas de ejemplo:
+- ¿Está disponible El resplandor de Stephen King?
+- ¿Está disponible La llamada de Cthulhu de Lovecraft? Si hay ejemplares, préstamela por favor, soy Jorge Rodriguez.
+- ¿Qué libros de filosofía tienen disponibles?
+- ¿Qué préstamos activos tengo? Soy Jorge Rodriguez.
+
+Para regresar los datos al estado inicial: `git checkout data/biblioteca.json`.
 
 ## Flujo implementado (src/client/index.ts)
 
@@ -92,42 +100,28 @@ npx tsx src/client/index.ts < evidencias/preguntas-demo.txt
 4. El resultado se agrega al historial como mensaje `role: "tool"`.
 5. Nueva llamada al LLM con el historial actualizado. Se repite hasta obtener una respuesta sin llamadas pendientes (máximo 8 rondas).
 
-La decisión de qué herramienta usar y con qué argumentos la toma el LLM; no hay reglas if/else sobre las preguntas.
-
-Con `client.verbose = true` (valor por defecto) el chat imprime, igual que el Apéndice B del documento, el cuerpo JSON enviado a `/api/chat`, la respuesta con `tool_calls`, el historial de la segunda llamada (con el mensaje `tool`) y la respuesta final sin `tool_calls`.
-
-## Elección del modelo
-
-Se compararon tres modelos locales con la misma demo (`node scripts/bench.mjs qwen2.5:7b qwen3.5:9b gemma4:12b`, resultado en `evidencias/03-comparativa-modelos.txt`). En una RTX 4060 (8 GB) los tres resolvieron las consultas; se eligió `qwen3.5:9b` por la calidad de sus respuestas y su manejo de errores. En una prueba anterior `gemma4:12b` afirmó haber apartado sin llamar a la herramienta, y además no cabe completo en 8 GB de VRAM. Con poca memoria, `qwen2.5:7b` es una alternativa válida (`--model=qwen2.5:7b`).
+La decisión de qué herramienta usar y con qué argumentos la toma el LLM; no hay reglas if/else sobre las preguntas. Con `client.verbose = true` el chat imprime, como el Apéndice B del documento, el JSON enviado a `/api/chat`, la respuesta con `tool_calls`, el historial con el mensaje `tool` y la respuesta final.
 
 ## Evidencias
 
-**Reporte con capturas de pantalla:** `docs/Reporte-LLM-MCP.odt` (LibreOffice) y `docs/Reporte-LLM-MCP.pdf`. Las capturas están en `evidencias/capturas/`.
-
-Para regenerar capturas y reporte (Windows, con el servidor corriendo):
-```bash
-powershell -ExecutionPolicy Bypass -File scripts/capturar-demo.ps1 -Preguntas evidencias\capturas\preguntas\p2-apartado.txt -Nombre 04-chat-apartado -Lineas 27
-node scripts/generar-reporte.mjs
-```
+Reporte completo: `docs/Reporte-LLM-MCP.pdf` (y `.odt`). Capturas en `evidencias/capturas/`:
 
 | # | Evidencia | Archivo |
 |---|---|---|
-| 1 | Servidor MCP iniciado y accesible | `evidencias/01-servidor.txt`, `evidencias/01-health.json` |
-| 2 | Cliente mostrando modelo, URL del LLM y URL MCP | `evidencias/02-chat-demo.txt` (inicio, "Configuración efectiva") |
-| 3 | Descubrimiento de herramientas MCP | `evidencias/02-chat-demo.txt` (inicio) |
-| 4 | Conversación del Apéndice B (LAP-001) con JSON enviado/recibido, y conversación con llamadas encadenadas (`consultar_existencia` → `apartar_producto`) | `evidencias/02-chat-demo.txt` (preguntas 1 y 2) |
-| 5 | Error controlado (producto `CAM-999` inexistente) | `evidencias/02-chat-demo.txt` (pregunta 3) |
+| 1 | Servidor MCP iniciado y accesible | `01-servidor.png`, `02-health.png`, `08-servidor-peticiones.png` |
+| 2 | Cliente mostrando modelo, URL del LLM y URL MCP | `03-chat-inicio.png` |
+| 3 | Descubrimiento de herramientas MCP | `03-chat-inicio.png` |
+| 4 | Conversación con llamadas encadenadas (`buscar_libros` → `prestar_libro`) y respuesta final | `04-chat-prestamo.png`, `05-detalle-json.png`, `07-chat-varias.png` |
+| 5 | Error controlado (sin ejemplares de HYF-005, folio inexistente) | `06-chat-error.png`, `07-chat-varias.png` |
 
-Extracto:
-```
-Tú: ¿Cuántas unidades quedan del producto USB-010 y puedo apartar dos? Me llamo Jorge Moya.
-[MCP] El modelo solicita: consultar_existencia
-[MCP] Argumentos: {"clave":"USB-010"}
-[MCP] Resultado MCP: {"clave":"USB-010",...,"existencia":4,"disponible":true}
-[MCP] El modelo solicita: apartar_producto
-[MCP] Argumentos: {"clave":"USB-010","cantidad":2,"solicitante":"Jorge Moya"}
-[MCP] Resultado MCP: {"ok":true,"apartado":{"folio":"AP-0001",...},"existenciaRestante":2}
-Asistente: Se han apartado 2 unidades del producto USB-010 ... Ahora quedan 2 unidades disponibles.
+Transcripción en texto: `evidencias/transcripcion-chat.txt`.
+
+Para regenerar capturas y documentos (Windows, con el servidor abierto con `scripts/abrir-servidor.ps1`):
+```bash
+powershell -ExecutionPolicy Bypass -File scripts/capturar-todo.ps1
+node scripts/generar-reporte.mjs
 ```
 
-> Nota: la demo modifica `data/inventario.json`. Para reiniciar los datos: `git checkout data/inventario.json`.
+## Elección del modelo
+
+Se compararon `qwen2.5:7b`, `qwen3.5:9b` y `gemma4:12b` con la misma demo (`node scripts/bench.mjs qwen2.5:7b qwen3.5:9b gemma4:12b`) en una RTX 4060 de 8 GB. Se eligió `qwen3.5:9b` por la calidad de sus respuestas y su manejo de errores; `qwen2.5:7b` es una alternativa más ligera (`--model=qwen2.5:7b`).

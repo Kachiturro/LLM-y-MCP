@@ -1,0 +1,1 @@
+{"status":"ok","servidor":"biblioteca-prestamos","mcp":"http://localhost:5000/mcp","herramientas":["buscar_libros","consultar_disponibilidad","prestar_libro","devolver_libro","listar_prestamos"]}

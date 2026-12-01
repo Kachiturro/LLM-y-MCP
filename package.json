@@ -1,7 +1,7 @@
 {
-  "name": "mcp-inventario",
+  "name": "llm-y-mcp-biblioteca",
   "version": "1.0.0",
-  "description": "",
+  "description": "Asistente de préstamos de biblioteca con MCP (HTTP) y LLM local (Ollama)",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",

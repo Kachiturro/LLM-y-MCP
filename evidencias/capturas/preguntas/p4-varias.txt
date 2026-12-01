@@ -1,5 +1,6 @@
-¿Qué equipos de medición hay disponibles?
-¿Y cuántos apartados tiene Jorge Moya?
+¿Qué libros de filosofía tienen disponibles?
+Préstame Meditaciones de Marco Aurelio por 7 días, soy Jorge Rodriguez.
+¿Qué préstamos activos tengo? Soy Jorge Rodriguez.
 /nuevo
-Quiero apartar 0 multímetros MUL-050 a nombre de Ana López.
+Devuelve el préstamo con folio PR-0099.
 /salir

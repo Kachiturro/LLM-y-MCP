@@ -1,1 +1,0 @@
-{"status":"ok","servidor":"inventario-laboratorio","mcp":"http://localhost:5000/mcp","herramientas":["listar_productos","consultar_existencia","apartar_producto","listar_apartados"]}

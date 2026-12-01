@@ -15,6 +15,8 @@ interface Db { libros: Libro[]; prestamos: Prestamo[] }
 const MAX_PRESTAMOS_POR_USUARIO = 3;
 const DIAS_MIN = 1, DIAS_MAX = 21, DIAS_DEFAULT = 14;
 const CATEGORIAS = ["fantasia", "terror", "poesia", "aventura", "filosofia"];
+/** Palabras que se ignoran en la búsqueda por texto. */
+const VACIAS = new Set(["del", "las", "los", "una", "uno", "por", "con", "que", "libro", "libros", "the"]);
 
 /** Fecha en formato AAAA-MM-DD. Se puede fijar con la variable HOY para demos reproducibles. */
 function hoy(): Date { return process.env.HOY ? new Date(process.env.HOY + "T12:00:00") : new Date(); }
@@ -44,16 +46,20 @@ export class Biblioteca {
     return u;
   }
 
-  /** Busca por texto (título, autor o saga) y/o categoría. Al menos un criterio es obligatorio. */
+  /** Busca por texto (título, autor o saga) y/o categoría. Al menos un criterio es obligatorio.
+   *  El texto se divide en palabras; un libro coincide si contiene todas las palabras significativas. */
   buscar(texto?: string, categoria?: string) {
     const t = texto ? norm(texto) : "";
     const cat = categoria ? norm(categoria) : "";
     if (!t && !cat) throw new Error("Indique un texto de búsqueda (título, autor o saga) o una categoría.");
     if (cat && !CATEGORIAS.includes(cat))
       throw new Error(`Categoría inválida '${categoria}'. Categorías válidas: ${CATEGORIAS.join(", ")}.`);
-    const libros = this.load().libros.filter(l =>
-      (!cat || l.categoria === cat) &&
-      (!t || [l.titulo, l.autor, l.saga ?? ""].some(campo => norm(campo).includes(t))));
+    const palabras = t.split(/[^a-z0-9]+/).filter(p => p.length > 2 && !VACIAS.has(p));
+    const libros = this.load().libros.filter(l => {
+      if (cat && l.categoria !== cat) return false;
+      const campos = norm(`${l.titulo} ${l.autor} ${l.saga ?? ""} ${l.clave}`);
+      return palabras.every(p => campos.includes(p));
+    });
     if (libros.length === 0)
       return { total: 0, libros: [], mensaje: "No se encontraron libros con esos criterios." };
     return { total: libros.length, libros: libros.map(l => ({ ...l, disponible: l.disponibles > 0 })) };

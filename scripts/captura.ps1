@@ -1,5 +1,5 @@
-param([string]$Title, [string]$Out, [int]$Delay = 600)
-# Captura una ventana por título (trae al frente y recorta sus límites reales).
+param([string]$Title, [string]$Out, [int]$Delay = 300)
+# Captura una ventana por título SIN traerla al frente ni enviar teclas (PrintWindow).
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices; using System.Text;
@@ -8,10 +8,8 @@ public class W {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
   [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
-  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e);
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s);
   public static IntPtr Find(string t) {
@@ -23,19 +21,20 @@ public class W {
 }
 "@
 $h = [W]::Find($Title)
-if ($h -eq [IntPtr]::Zero) { Write-Error "No se encontró la ventana '$Title'"; exit 1 }
-[W]::ShowWindow($h, 9) | Out-Null
-[W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, 0, 0, 0x0001 -bor 0x0004) | Out-Null  # mover a (0,0) sin cambiar tamaño
-[W]::keybd_event(0x12, 0, 0, 0); [W]::keybd_event(0x12, 0, 2, 0)  # ALT para permitir SetForegroundWindow
-[W]::SetForegroundWindow($h) | Out-Null
+if ($h -eq [IntPtr]::Zero) { Write-Error "No se encontro la ventana '$Title'"; exit 1 }
 Start-Sleep -Milliseconds $Delay
-$r = New-Object W+RECT
-[W]::DwmGetWindowAttribute($h, 9, [ref]$r, 16) | Out-Null
-$w = $r.R - $r.L; $hh = $r.B - $r.T
+$wr = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$wr) | Out-Null
+$fr = New-Object W+RECT; [W]::DwmGetWindowAttribute($h, 9, [ref]$fr, 16) | Out-Null
+$w = $wr.R - $wr.L; $hh = $wr.B - $wr.T
 $bmp = New-Object System.Drawing.Bitmap $w, $hh
 $g = [System.Drawing.Graphics]::FromImage($bmp)
-$g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
+$hdc = $g.GetHdc()
+[W]::PrintWindow($h, $hdc, 2) | Out-Null   # PW_RENDERFULLCONTENT
+$g.ReleaseHdc($hdc); $g.Dispose()
+# Recortar la sombra invisible del borde (diferencia entre GetWindowRect y el marco visible de DWM).
+$crop = New-Object System.Drawing.Rectangle ($fr.L - $wr.L), ($fr.T - $wr.T), ($fr.R - $fr.L), ($fr.B - $fr.T)
+$final = $bmp.Clone($crop, $bmp.PixelFormat)
 if (-not [IO.Path]::IsPathRooted($Out)) { $Out = Join-Path (Get-Location) $Out }
 $Out = [IO.Path]::GetFullPath($Out)
-$bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
-"Captura: $Out ($w x $hh)"
+$final.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
+"Captura: $Out ($($crop.Width) x $($crop.Height))"

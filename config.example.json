@@ -8,5 +8,5 @@
     "model": "qwen3.5:9b"
   },
   "client": { "verbose": true },
-  "dataFile": "data/inventario.json"
+  "dataFile": "data/biblioteca.json"
 }

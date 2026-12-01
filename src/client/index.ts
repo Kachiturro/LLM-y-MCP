@@ -52,7 +52,7 @@ const systemPrompt: Message = {
     `La fecha de hoy es ${new Date().toISOString().slice(0, 10)}. ` +
     "Usa las herramientas disponibles para buscar libros, consultar disponibilidad, prestar, devolver y listar préstamos; nunca inventes claves, folios ni disponibilidad. " +
     "Si no conoces la clave de un libro, usa buscar_libros primero. " +
-    "Si el usuario pide un préstamo y da su nombre, verifica la disponibilidad y registra el préstamo sin pedir confirmación. " +
+    "Si el usuario pide un préstamo y da su nombre, registra el préstamo con prestar_libro sin pedir confirmación; el servidor valida la disponibilidad y las reglas. " +
     "Si una herramienta devuelve un error, explícalo al usuario de forma clara.",
 };
 let messages: Message[] = [systemPrompt];

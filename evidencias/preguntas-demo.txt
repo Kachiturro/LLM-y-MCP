@@ -1,8 +1,13 @@
-¿Cuántas unidades hay del producto LAP-001?
+¿Está disponible El resplandor de Stephen King?
 /nuevo
-¿Cuántas unidades quedan del producto USB-010 y puedo apartar dos? Me llamo Jorge Moya.
+¿Está disponible La llamada de Cthulhu de Lovecraft? Si hay ejemplares, préstamela por favor, soy Jorge Rodriguez.
 /nuevo
-Aparta 3 unidades del producto CAM-999 a nombre de Ana López.
+Préstame el libro HYF-005 por 30 días, soy Jorge Rodriguez.
 /nuevo
-¿Qué equipos de medición hay disponibles?
+¿Qué libros de filosofía tienen disponibles?
+Préstame Meditaciones de Marco Aurelio por 7 días, soy Jorge Rodriguez.
+¿Qué préstamos activos tengo? Soy Jorge Rodriguez.
+/nuevo
+Devuelve el préstamo con folio PR-0099.
+/nuevo
 /salir

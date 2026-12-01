@@ -1,0 +1,5 @@
+¿Qué equipos de medición hay disponibles?
+¿Y cuántos apartados tiene Jorge Moya?
+/nuevo
+Quiero apartar 0 multímetros MUL-050 a nombre de Ana López.
+/salir

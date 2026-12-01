@@ -102,6 +102,14 @@ Se compararon tres modelos locales con la misma demo (`node scripts/bench.mjs qw
 
 ## Evidencias
 
+**Reporte con capturas de pantalla:** `docs/Reporte-LLM-MCP.odt` (LibreOffice) y `docs/Reporte-LLM-MCP.pdf`. Las capturas están en `evidencias/capturas/`.
+
+Para regenerar capturas y reporte (Windows, con el servidor corriendo):
+```bash
+powershell -ExecutionPolicy Bypass -File scripts/capturar-demo.ps1 -Preguntas evidencias\capturas\preguntas\p2-apartado.txt -Nombre 04-chat-apartado -Lineas 27
+node scripts/generar-reporte.mjs
+```
+
 | # | Evidencia | Archivo |
 |---|---|---|
 | 1 | Servidor MCP iniciado y accesible | `evidencias/01-servidor.txt`, `evidencias/01-health.json` |

@@ -78,3 +78,4 @@ Herramientas: listar_productos, consultar_existencia, apartar_producto, listar_a
 [MCP] tools/call -> apartar_producto
 [MCP] tools/call -> consultar_existencia
 [MCP] tools/call -> listar_productos
+^C^C

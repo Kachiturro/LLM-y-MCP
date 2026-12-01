@@ -8,6 +8,7 @@ interface ToolCall { function: { name: string; arguments: Record<string, unknown
 interface Message { role: "system" | "user" | "assistant" | "tool"; content: string; tool_calls?: ToolCall[]; tool_name?: string }
 
 const config = loadConfig();
+process.title = "Chat MCP - asistente";
 const chatUrl = config.llm.baseUrl.replace(/\/$/, "") + config.llm.chatPath;
 const colors = { gray: "\x1b[90m", cyan: "\x1b[36m", yellow: "\x1b[33m", green: "\x1b[32m", red: "\x1b[31m", reset: "\x1b[0m" };
 const c = process.env.NO_COLOR ? Object.fromEntries(Object.keys(colors).map(k => [k, ""])) as typeof colors : colors;
@@ -117,7 +118,7 @@ async function procesar(pregunta: string) {
 }
 
 console.log(`\nEscribe tu pregunta. Comandos: ${c.cyan}/nuevo${c.reset} (nueva conversación), ${c.cyan}/salir${c.reset}.\n`);
-const rl = readline.createInterface({ input: stdin, output: stdout, terminal: stdin.isTTY });
+const rl = readline.createInterface({ input: stdin, output: stdin.isTTY ? stdout : undefined, terminal: stdin.isTTY });
 rl.setPrompt("Tú: ");
 const prompt = () => { if (stdin.isTTY) rl.prompt(); else stdout.write("Tú: "); };
 // Si la entrada viene de un archivo (demo/evidencias) se leen todas las líneas primero.

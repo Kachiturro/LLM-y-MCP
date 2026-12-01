@@ -6,6 +6,7 @@ import { loadConfig } from "../config.js";
 import { Inventario } from "./inventario.js";
 
 const config = loadConfig();
+process.title = "Servidor MCP - inventario";
 const inv = new Inventario(config.dataFile);
 
 /** Ejecuta la lógica y la convierte en resultado MCP; los errores de validación se devuelven con isError. */
